@@ -1,0 +1,1159 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07060d">
+<meta name="description" content="Gaple Underground: main gaple di browser, lawan bot Santai, Jago, atau Dewa, atau gantian di satu HP.">
+<meta property="og:title" content="Gaple Underground">
+<meta property="og:description" content="Main gaple di browser: lawan bot atau gantian di satu HP.">
+<meta property="og:image" content="thumb.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<style>html,body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Gaple Underground</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Racing+Sans+One&family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a night street-racing game, loud neon on wet asphalt
+   IDEA an underground racing HUD: drivers instead of players, the domino chain is the race line
+   PICTURE the live table itself; menu = neon skyline with glowing kartu gaple
+   COLOUR near-black asphalt, cyan / magenta / lime / amber as the four drivers, red for danger
+   TYPE Racing Sans One (italic racing display) + Chakra Petch (HUD text)
+   LAYOUT phone: HUD, 3 rivals in a row, board, my hand docked at the bottom; laptop: rivals around the board */
+:root{color-scheme:dark;--bg:#07060d;--ink:#eef0ff;--soft:#9b99bb;--cy:#19f0ff;--mg:#ff2bd6;--lm:#b6ff2e;--am:#ffb800;--red:#ff3b5c;--glass:rgba(255,255,255,.06);--line:rgba(255,255,255,.13);--tw:clamp(36px,11.2vw,54px)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 'Chakra Petch',system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+body::before{content:"";position:fixed;inset:0;background:radial-gradient(70% 45% at 10% 0%,rgba(255,43,214,.22),transparent 70%),radial-gradient(60% 45% at 95% 5%,rgba(25,240,255,.18),transparent 70%),radial-gradient(80% 50% at 50% 110%,rgba(182,255,46,.08),transparent 70%),linear-gradient(#0c0a18,#050409);z-index:-2}
+body::after{content:"";position:fixed;inset:0;background:repeating-linear-gradient(100deg,rgba(255,255,255,.018) 0 2px,transparent 2px 9px);z-index:-1;pointer-events:none}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.screen{position:fixed;inset:0;padding:max(10px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(10px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.race{font-family:'Racing Sans One','Chakra Petch',sans-serif;font-weight:400;letter-spacing:.01em;font-style:italic}
+
+/* ---------- menu ---------- */
+#menu{display:flex;flex-direction:column;overflow:hidden}
+#sky{position:absolute;inset:auto 0 0 0;height:46%;width:100%;pointer-events:none}
+.brand{position:relative;margin-top:clamp(18px,7vh,70px);text-align:center;z-index:1}
+.brand .g{font-size:clamp(64px,19vw,150px);line-height:.82;background:linear-gradient(180deg,#fff 0%,#c9d6ff 38%,#5a5f86 52%,#f4f6ff 60%,#8d93c4 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 18px rgba(25,240,255,.35));transform:skewX(-8deg);display:block}
+.brand .u{font-size:clamp(24px,7vw,52px);line-height:1;color:transparent;-webkit-text-stroke:1.5px var(--mg);text-shadow:0 0 14px rgba(255,43,214,.7);letter-spacing:.08em;display:block;margin-top:4px;transform:skewX(-8deg)}
+.brand p{margin:12px auto 0;color:var(--soft);max-width:30em;font-size:16px}
+.menu-list{position:relative;z-index:1;display:grid;gap:12px;width:min(420px,100%);margin:clamp(20px,5vh,44px) auto 0}
+.mbtn{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:58px;padding:0 22px;border:1px solid var(--line);background:linear-gradient(90deg,rgba(255,255,255,.09),rgba(255,255,255,.02));transform:skewX(-12deg);border-left:4px solid var(--c,var(--cy));transition:transform .15s,background .15s,box-shadow .15s}
+.mbtn>*{transform:skewX(12deg)}
+.mbtn b{font-family:'Racing Sans One',sans-serif;font-style:italic;font-weight:400;font-size:24px;letter-spacing:.02em}
+.mbtn small{color:var(--soft);font-size:16px;text-align:right}
+.mbtn:hover,.mbtn:focus-visible{background:linear-gradient(90deg,color-mix(in srgb,var(--c,var(--cy)) 28%,transparent),rgba(255,255,255,.03));box-shadow:0 0 24px color-mix(in srgb,var(--c,var(--cy)) 35%,transparent);transform:skewX(-12deg) translateX(6px)}
+.foot{position:relative;z-index:1;margin-top:auto;text-align:center;color:var(--soft);font-size:16px}
+
+/* ---------- panels ---------- */
+.overlay{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));background:rgba(4,3,10,.72);backdrop-filter:blur(6px)}
+.panel{width:min(480px,100%);max-height:100%;overflow:auto;background:linear-gradient(160deg,#16132a,#0c0a17);border:1px solid var(--line);border-top:3px solid var(--c,var(--cy));padding:20px;box-shadow:0 0 40px rgba(25,240,255,.12)}
+.panel h2{margin:0 0 4px;font:400 32px/1 'Racing Sans One',sans-serif;font-style:italic}
+.panel .sub{color:var(--soft);margin:0 0 14px}
+.field{display:grid;gap:6px;margin:12px 0}
+.field label{font-size:16px;color:var(--soft)}
+input[type=text],select{font:600 16px 'Chakra Petch',sans-serif;color:var(--ink);background:#0a0914;border:1px solid var(--line);padding:10px 12px;min-height:44px;width:100%}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.seg button{min-height:52px;border:1px solid var(--line);background:var(--glass);padding:6px 4px;display:grid;line-height:1.15}
+.seg button b{font-family:'Racing Sans One',sans-serif;font-style:italic;font-weight:400;font-size:19px}
+.seg button small{color:var(--soft);font-size:16px}
+.seg button[aria-pressed=true]{border-color:var(--cy);background:rgba(25,240,255,.14);box-shadow:inset 0 0 0 1px var(--cy)}
+.check{display:flex;gap:10px;align-items:flex-start;margin:14px 0;font-size:16px}
+.check input{width:22px;height:22px;accent-color:var(--cy);flex:none;margin-top:1px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.go{flex:1;min-height:52px;border:0;background:linear-gradient(90deg,var(--cy),#7af7ff);color:#04131a;font:400 24px 'Racing Sans One',sans-serif;font-style:italic;transform:skewX(-10deg);box-shadow:0 0 22px rgba(25,240,255,.45)}
+.go>span{display:inline-block;transform:skewX(10deg)}
+.ghost{min-height:52px;padding:0 18px;border:1px solid var(--line);background:transparent;font-weight:600}
+.seatrow{display:grid;grid-template-columns:14px minmax(0,1fr) minmax(0,1.2fr);gap:8px;align-items:center;margin:8px 0}
+.seatrow i{width:12px;height:12px;border-radius:50%;background:var(--c)}
+.rules{margin:0;padding-left:1.1em;display:grid;gap:8px;font-size:16px}
+.msg{font-size:16px;color:var(--soft);background:var(--glass);border-left:3px solid var(--am);padding:10px 12px;margin:10px 0}
+.code{font:400 46px/1 'Racing Sans One',sans-serif;font-style:italic;letter-spacing:.12em;color:var(--lm);text-shadow:0 0 16px rgba(182,255,46,.5)}
+
+/* ---------- game ---------- */
+#game{display:grid;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) auto;grid-template-areas:"hud hud hud" "sheet sheet sheet" "o1 o2 o3" "board board board" "me me me"}
+.hud{grid-area:hud;display:flex;align-items:center;gap:8px}
+.hud .ib{min-width:44px;min-height:40px;border:1px solid var(--line);background:var(--glass);font-weight:700;padding:0 10px}
+.hud .ib[aria-pressed=true]{border-color:var(--am);color:var(--am);box-shadow:0 0 14px rgba(255,184,0,.35)}
+.hud .ttl{flex:1;display:grid;line-height:1.1;text-align:center}
+.hud .ttl b{font:400 22px 'Racing Sans One',sans-serif;font-style:italic}
+.hud .ttl small{color:var(--soft);font-size:16px}
+.opp{position:relative;padding:8px 10px;background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border:1px solid var(--line);border-bottom:2px solid var(--c);box-shadow:0 10px 24px -14px var(--c);min-height:76px;transition:box-shadow .2s,border-color .2s}
+.opp.turn{border-color:var(--c);box-shadow:0 0 22px -2px var(--c)}
+.opp .nm{display:flex;align-items:center;gap:6px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.opp .nm i{width:9px;height:9px;border-radius:50%;background:var(--c);flex:none;box-shadow:0 0 8px var(--c)}
+.opp .meta{font-size:16px;color:var(--soft);display:flex;gap:8px;flex-wrap:wrap}
+.backs{display:flex;gap:2px;margin-top:6px;flex-wrap:wrap}
+.tl{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.tl b.run{font-size:16px;font-weight:700;color:#1b0006;background:var(--red);padding:0 5px}
+.tally{display:inline-block;vertical-align:middle;flex:none}.t0{opacity:.5;font-weight:700}
+.lbr .v .tally{margin-top:4px}
+.sbhead,.sbrow{display:grid;grid-template-columns:minmax(0,1fr) auto 3.2em;gap:12px;align-items:center}
+.sbhead{font-size:16px;color:var(--soft);padding:0 10px;margin-bottom:-2px}
+.sbrow{padding:10px;background:var(--glass);border-left:3px solid var(--c)}
+.sbrow b{display:flex;align-items:center;gap:6px}.sbrow b i{width:9px;height:9px;border-radius:50%;background:var(--c);flex:none}
+.sbrow span{display:flex;align-items:center}.sbrow em{font-style:normal;font-weight:700;font-size:18px;text-align:right}
+.sbrow strong{font-size:16px}.sbrow strong.run{color:var(--red)}.sbrow strong.stop{color:var(--lm)}.sbrow small{flex-basis:100%;font-size:16px;color:var(--soft)}
+.sheet{grid-area:sheet;background:#f3efe4;color:#1b1a20;padding:4px 14px 5px;border-radius:3px;box-shadow:0 8px 20px -8px #000,inset 0 0 0 1px rgba(0,0,0,.12);background-image:repeating-linear-gradient(transparent 0 33px,rgba(25,90,180,.18) 33px 34px);background-position:0 3px;transform:rotate(-.5deg)}
+.sheet h3{margin:0 0 2px;font:400 22px 'Racing Sans One',sans-serif;font-style:italic;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.sheet h3 small{font:600 16px 'Chakra Petch';color:#6b6875;font-style:normal;text-align:right}
+.sheet .rows{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:18px}
+.sheet .r{display:flex;align-items:center;gap:8px;min-height:34px;font-weight:700;font-size:17px;white-space:nowrap}
+.sheet .r i{width:11px;height:11px;border-radius:50%;background:var(--c);flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+.sheet .r .nm{overflow:hidden;text-overflow:ellipsis;max-width:7.5em}
+.sheet .r .tl{margin-left:auto;gap:6px}
+.sheet .r .run{font-size:16px;font-weight:700;color:#fff;background:#d81e3c;padding:1px 5px}
+.sheet .r .t0{color:#9a96a3;font-size:18px}
+.paper{display:inline-flex;background:#f3efe4;padding:3px 6px;border-radius:2px;vertical-align:middle}
+.left{display:flex;align-items:center;gap:7px;margin:3px 0 2px;flex-wrap:wrap}
+.left b{font:400 32px/1 'Racing Sans One',sans-serif;font-style:italic;color:var(--c);text-shadow:0 0 12px var(--c)}
+.left small{font-size:16px;line-height:1.1;color:var(--soft);max-width:4.2em}
+.left .backs{margin:0;gap:2px}
+.left.low b{color:var(--red);text-shadow:0 0 14px var(--red);animation:glowp 1s ease-in-out infinite}
+.left.low small{color:var(--red);font-weight:700}
+.mycnt{display:inline-flex;align-items:baseline;gap:5px}
+.mycnt b{font:400 26px/1 'Racing Sans One',sans-serif;font-style:italic;color:var(--c);text-shadow:0 0 10px var(--c)}
+.played{display:flex;gap:3px;flex-wrap:wrap;margin-top:6px;min-height:13px;align-items:center}
+.played svg{width:26px;height:13px;flex:none}
+.played small{font-size:16px;color:var(--soft)}
+.meinfo .played{flex-basis:100%;margin-top:2px}
+.backs span{width:9px;height:16px;border-radius:2px;background:linear-gradient(160deg,color-mix(in srgb,var(--c) 70%,#fff),color-mix(in srgb,var(--c) 40%,#000));opacity:.85}
+.tag{position:absolute;top:-9px;right:6px;font:700 16px 'Chakra Petch';padding:1px 7px;background:var(--red);color:#fff;letter-spacing:.04em}
+.tag.think{background:var(--am);color:#1b1300}
+.o1{grid-area:o1}.o2{grid-area:o2}.o3{grid-area:o3}
+.board{grid-area:board;position:relative;display:flex;align-items:center;justify-content:center;border:1px solid rgba(25,240,255,.18);background:radial-gradient(90% 70% at 50% 50%,rgba(25,240,255,.07),transparent 70%),repeating-linear-gradient(90deg,transparent 0 46px,rgba(255,255,255,.03) 46px 48px),#0a0915;overflow:hidden;min-height:150px;padding-top:46px}
+.board::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,transparent,var(--mg),var(--cy),transparent);opacity:.7}
+.board svg{width:100%;height:100%;display:block}
+.endpill{position:absolute;left:10px;top:12px;font:700 16px 'Chakra Petch';color:var(--soft)}
+.endpill b{color:var(--ink);font-size:18px}
+#banner{position:absolute;right:10px;top:7px;max-width:calc(100% - 140px);display:flex;align-items:baseline;gap:10px;justify-content:flex-end;flex-wrap:wrap;pointer-events:none;text-align:right;opacity:0;padding:2px 14px;background:rgba(7,6,13,.9);border-right:3px solid var(--bc,var(--mg));transform:skewX(-10deg)}
+#banner b{font:400 clamp(22px,6vw,32px)/1.05 'Racing Sans One',sans-serif;font-style:italic;color:#fff;text-shadow:0 0 10px var(--bc,var(--mg)),0 0 22px var(--bc,var(--mg));white-space:nowrap}
+#banner small{font:700 16px 'Chakra Petch';color:var(--bc,var(--mg));letter-spacing:.06em}
+#banner.show{animation:ban 2s cubic-bezier(.2,.8,.2,1) both}
+@keyframes ban{0%{opacity:0;transform:translateX(40px) skewX(-10deg)}12%{opacity:1;transform:skewX(-10deg)}82%{opacity:1;transform:skewX(-10deg)}100%{opacity:0;transform:translateX(20px) skewX(-10deg)}}
+.me{grid-area:me;padding:8px 10px 4px;background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.01));border:1px solid var(--line);border-top:2px solid var(--c)}
+.meinfo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:16px;color:var(--soft)}
+.meinfo b{color:var(--ink);font-size:16px}
+.meinfo .st{margin-left:auto;font-weight:700;color:var(--c)}
+.hand{display:flex;gap:6px;justify-content:center;padding:18px 2px 6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.tb{position:relative;flex:none;width:var(--tw);height:calc(var(--tw)*2);border:0;padding:0;background:none;transition:transform .15s,filter .15s,opacity .15s}
+.tb svg{width:100%;height:100%;display:block}
+.tb{filter:drop-shadow(0 3px 4px rgba(0,0,0,.6))}
+.tb.ok{filter:drop-shadow(0 0 6px var(--cy)) drop-shadow(0 0 2px var(--cy))}
+.tb.ok:hover{transform:translateY(-6px)}
+.tb.off{opacity:.38;filter:grayscale(.6)}
+.tb.sel{transform:translateY(-10px);filter:drop-shadow(0 0 10px var(--mg))}
+.tb .pct{position:absolute;left:50%;top:-12px;transform:translateX(-50%);font:700 16px 'Chakra Petch';background:#0a0914;border:1px solid var(--am);color:var(--am);padding:0 4px;white-space:nowrap}
+.tb .pct.best{background:var(--am);color:#1b1300}
+.tb.shake{animation:sh .3s}
+@keyframes sh{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.sidepick{display:flex;gap:8px;justify-content:center;padding-bottom:6px}
+.sidepick button{flex:1;max-width:220px;min-height:48px;border:1px solid var(--mg);background:rgba(255,43,214,.12);font-weight:700;display:grid;line-height:1.15}
+.sidepick button small{font-weight:500;color:var(--soft);font-size:16px}
+.sidepick .sideopt{font:400 24px 'Racing Sans One',sans-serif;font-style:italic;letter-spacing:.02em;align-content:center;min-height:52px}
+.new{animation:drop .5s cubic-bezier(.2,.8,.2,1) both;transform-box:fill-box;transform-origin:center}
+@keyframes drop{from{opacity:0;transform:scale(1.6) rotate(-8deg)}to{opacity:1;transform:none}}
+.lb{display:grid;gap:8px;margin:12px 0}
+.lbr{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;background:var(--glass);border-left:3px solid var(--c)}
+.lbr .pos{font:400 24px 'Racing Sans One',sans-serif;font-style:italic;color:var(--c)}
+.lbr .t{display:flex;gap:2px;flex-wrap:wrap;margin-top:3px}
+.lbr .v{font-weight:700;text-align:right;white-space:nowrap}
+.lbr.win{background:rgba(182,255,46,.14);border-left-color:var(--lm);box-shadow:0 0 22px -6px var(--lm)}
+.lbr.lose{background:rgba(255,59,92,.16);border-left-color:var(--red);box-shadow:0 0 22px -6px var(--red)}
+.lbr.lose .pos{color:var(--red)}.lbr.win .pos{color:var(--lm)}
+.chip{display:inline-block;font:700 16px 'Chakra Petch';padding:1px 7px;margin-left:6px;letter-spacing:.05em;vertical-align:2px;white-space:nowrap}
+.chip.w{background:var(--lm);color:#152000}.chip.l{border:1px solid var(--red);color:var(--red)}.chip.x{background:var(--red);color:#fff}.chip.n{border:1px solid var(--line);color:var(--soft)}
+.verdict{font:400 clamp(52px,15vw,78px)/.9 'Racing Sans One',sans-serif;font-style:italic;transform:skewX(-8deg);margin:0 0 8px;transform-origin:left}
+.verdict.win{color:var(--lm);text-shadow:0 0 20px rgba(182,255,46,.6)}.verdict.lose{color:var(--red);text-shadow:0 0 20px rgba(255,59,92,.55)}
+.tag.win{background:var(--lm);color:#152000}.tag.lose{background:#2a0a12;color:var(--red);border:1px solid var(--red)}
+.opp.won{border-color:var(--lm);box-shadow:0 0 26px -2px var(--lm)}.opp.lost{border-color:var(--red);box-shadow:0 0 26px -2px var(--red)}
+.opp.turn{border-color:var(--c);background:linear-gradient(160deg,color-mix(in srgb,var(--c) 22%,transparent),rgba(255,255,255,.03));animation:glowp 1.1s ease-in-out infinite}
+@keyframes glowp{0%,100%{box-shadow:0 0 8px -2px var(--c)}50%{box-shadow:0 0 30px 3px var(--c)}}
+.tag.now{background:var(--c);color:#07060d}
+.tag.pop{animation:stamp .6s cubic-bezier(.2,1.5,.4,1) both;font-size:16px;padding:2px 12px;top:-12px}
+@keyframes stamp{0%{transform:scale(2.8) rotate(-16deg);opacity:0}100%{transform:rotate(-6deg);opacity:1}}
+.opp.passnow{animation:sh .45s}
+.me.myturn{animation:glowp 1.1s ease-in-out infinite;border-color:var(--c)}
+.meinfo .st.now{background:var(--c);color:#07060d;padding:1px 10px}
+.meinfo .st.safe{color:var(--am)}
+.verdict.safe{color:var(--am);text-shadow:0 0 20px rgba(255,184,0,.5)}
+.meinfo .st.win{color:var(--lm)}.meinfo .st.lose{color:var(--red)}
+.sheet .rows{}
+@media(min-width:900px){.sheet{align-self:start;transform:rotate(-1deg)}.sheet .rows{grid-template-columns:minmax(0,1fr)}.sheet h3{flex-wrap:wrap}.sheet h3 small{flex-basis:100%;text-align:left}.o2{align-self:start}#game{grid-template-columns:260px minmax(0,1fr) 220px;grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"hud hud hud" "sheet o2 ." "o1 board o3" "me me me";max-width:1240px;margin:0 auto}.o1,.o3{align-self:center}.o2{justify-self:center;width:260px}}
+@media(max-height:720px) and (max-width:899px){.opp{min-height:0;padding:5px 8px}.played svg{width:20px;height:10px}.left .backs{display:none}.left b{font-size:26px}.sheet .r{min-height:28px;font-size:16px}.sheet h3{font-size:18px}}
+@media(prefers-reduced-motion:reduce){.new,#banner.show,.opp.turn,.me.myturn,.tag.pop,.opp.passnow{animation:none}#banner.show{opacity:1}}
+
+/* ---------- large, easy-on-the-eyes UI ---------- */
+body{font-size:17px}
+:root{--tw:min(64px,calc((100vw - 52px) / 6.34))}
+@media(min-width:900px){:root{--tw:76px}}
+.hand{gap:0;justify-content:center}
+.tb+.tb{margin-left:var(--ov,8px)}
+.tb.ok,.tb.sel{z-index:1}
+.hud .ib{min-height:48px;min-width:52px;font-size:17px}
+.hud .ttl b{font-size:clamp(20px,6vw,27px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hud .ttl small{font-size:16px}
+.opp{padding:10px 12px}
+.opp .nm{font-size:19px;gap:8px}
+.opp .nm i{width:12px;height:12px}
+.tag{font-size:16px;padding:2px 9px;top:-12px}
+.tag.pop{font-size:19px}
+.left b{font-size:42px}
+.backs span{width:11px;height:20px}
+.played svg{width:36px;height:18px}
+.sheet{padding:6px 16px 7px;background-image:repeating-linear-gradient(transparent 0 41px,rgba(25,90,180,.18) 41px 42px)}
+.sheet .r{min-height:42px;font-size:21px;gap:10px}
+.sheet .r i{width:14px;height:14px}
+.endpill{font-size:17px}.endpill b{font-size:26px}
+#banner b{font-size:clamp(30px,8vw,44px)}
+#banner small{font-size:17px}
+.meinfo{font-size:17px;gap:12px}
+.meinfo b{font-size:20px}
+.mycnt b{font-size:34px}
+.hand{padding-top:22px}
+.tb .pct{font-size:16px;top:-18px;padding:0 5px}
+.sidepick button{min-height:60px}
+.sidepick .sideopt{font-size:30px}
+.panel{padding:24px}
+.panel h2{font-size:38px}
+.panel .sub{font-size:18px}
+.field label{font-size:17px}
+input[type=text],select{font-size:19px;min-height:54px}
+.seg button{min-height:62px}.seg button b{font-size:24px}
+.check{font-size:18px}.check input{width:26px;height:26px}
+.go{min-height:60px;font-size:30px}
+.ghost{min-height:60px;font-size:18px}
+.mbtn{min-height:70px}.mbtn b{font-size:32px}
+.lbr{padding:12px;gap:12px}
+.lbr .pos{font-size:32px}
+.lbr b{font-size:20px}
+.lbr .v{font-size:19px}
+.chip{font-size:16px;padding:2px 9px}
+.verdict{font-size:clamp(60px,17vw,88px)}
+.sbrow{padding:14px}
+#dblLB h3{margin:10px 0 0;font:400 24px 'Racing Sans One',sans-serif;font-style:italic}#dblLB .sub{margin:0}.sbrow b{font-size:21px}.sbrow em{font-size:22px}
+.rules{font-size:18px;gap:10px}
+.msg{font-size:17px}
+.code{font-size:56px}
+.seatrow{grid-template-columns:16px minmax(0,1fr) minmax(0,1.2fr);margin:10px 0}
+@media(max-height:720px) and (max-width:899px){.opp{padding:6px 9px}.left b{font-size:32px}.backs{display:none}.sheet .r{min-height:34px;font-size:18px}.sheet{background-image:repeating-linear-gradient(transparent 0 33px,rgba(25,90,180,.18) 33px 34px)}.hand{padding-top:18px}}
+
+/* ---------- score sheet: aligned columns ---------- */
+.sheet{display:grid;grid-template-columns:14px minmax(0,7.2em) minmax(0,1fr);column-gap:10px;padding:4px 14px;background-image:none;transform:none;font-size:19px}
+.sheet .r{display:contents}
+.sheet .r>*{min-height:38px;border-bottom:1px solid rgba(25,90,180,.2);display:flex;align-items:center}
+.sheet .r:last-child>*{border-bottom:0}
+.sheet .r .dot i{width:14px;height:14px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1px rgba(0,0,0,.35);display:block}
+.sheet .r .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;line-height:38px}
+.sheet .tcell .tgs{gap:4px 12px;padding:5px 0}
+.tgs{display:inline-flex;align-items:center;gap:4px 10px;flex-wrap:wrap}
+.tg{display:block;flex:none}
+@media(min-width:900px){.sheet{transform:rotate(-.8deg)}}
+@media(max-height:720px) and (max-width:899px){.sheet .r>*{min-height:31px}.sheet .r .nm{line-height:31px}.sheet{font-size:17px}}
+
+/* ---------- layout audit fixes ---------- */
+#game{overflow-y:auto;grid-template-rows:auto auto auto minmax(210px,1fr) auto}
+.played{flex-wrap:nowrap;overflow:hidden;min-height:20px}
+.me{position:relative}
+.meinfo .st{position:absolute;top:-15px;right:10px;margin:0;padding:2px 10px;font-size:17px;background:#0a0914;border:1px solid var(--c)}
+.meinfo .st.now{background:var(--c);color:#07060d}
+.meinfo .st.win{background:var(--lm);color:#152000;border-color:var(--lm)}
+.meinfo .st.lose{background:var(--red);color:#fff;border-color:var(--red)}
+.meinfo .st.safe{border-color:var(--am)}
+.meinfo{flex-wrap:nowrap}
+.meinfo b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.meinfo>span{white-space:nowrap}
+.meinfo .played{display:none}
+.mine{display:flex;gap:3px;overflow:hidden;margin-top:4px;min-height:20px}
+.mine svg{width:36px;height:18px;flex:none}
+@media(min-width:900px){
+  #game{grid-template-columns:300px minmax(0,1fr) 300px;grid-template-rows:auto auto minmax(300px,1fr) auto}
+  .sheet{grid-template-columns:14px minmax(0,6.4em) minmax(0,1fr)}
+  .sheet .tg{height:22px;width:auto}
+}
+@media(max-height:720px) and (max-width:899px){#game{grid-template-rows:auto auto auto minmax(170px,1fr) auto}}
+</style>
+</head>
+<body>
+
+
+<section id="menu" class="screen">
+  <svg id="sky" aria-hidden="true"></svg>
+  <div class="brand">
+    <span class="g race">GAPLE</span>
+    <span class="u race">UNDERGROUND</span>
+  </div>
+  <div class="menu-list">
+    <button class="mbtn" style="--c:var(--cy)" data-open="setupBot"><b>Lawan Bot</b></button>
+    <button class="mbtn" style="--c:var(--mg)" data-open="setupOnline" id="btnOnline"><b>Main Bareng</b></button>
+    <button class="mbtn" style="--c:var(--lm)" data-open="setupHot"><b>Satu HP</b></button>
+    <button class="mbtn" style="--c:var(--am)" data-open="rulesPanel"><b>Aturan</b></button>
+  </div>
+  <p class="foot" id="resume" hidden></p>
+</section>
+
+<section id="game" class="screen" hidden>
+  <div class="hud">
+    <button class="ib" id="btnMenu" aria-label="Menu">☰</button>
+    <div class="ttl"><b id="hudTitle">Game 1</b><small id="hudSub"></small></div>
+    <button class="ib" id="btnHint" aria-pressed="false" title="Bisikan Dewa: peluang menang tiap kartu">Dewa</button>
+    <button class="ib" id="btnScore">Skor</button>
+  </div>
+  <div class="sheet" id="sheet" aria-label="Papan skor"></div>
+  <div class="opp o1" id="o1"></div>
+  <div class="opp o2" id="o2"></div>
+  <div class="opp o3" id="o3"></div>
+  <div class="board" id="board"><svg id="bsvg" role="img" aria-label="Rantai kartu di meja"></svg><div class="endpill" id="endpill"></div><div id="banner"><b id="banB"></b><small id="banS"></small></div></div>
+  <div class="me" id="me">
+    <div class="meinfo" id="meinfo"></div>
+    <div class="mine" id="mine" aria-label="Kartu yang kamu buang"></div>
+    <div class="hand" id="hand"></div>
+    <div class="sidepick" id="sidepick" hidden></div>
+  </div>
+</section>
+
+<div class="overlay" id="setupBot" hidden><div class="panel" style="--c:var(--cy)">
+  <h2>Lawan Bot</h2>
+  <div class="field"><label for="nameBot">Nama kamu</label><input type="text" id="nameBot" maxlength="14" autocomplete="off"></div>
+  <div class="field"><label>Level bot</label><div class="seg" id="lvBot">
+    <button data-v="santai" aria-pressed="false"><b>Santai</b></button>
+    <button data-v="jago" aria-pressed="true"><b>Jago</b></button>
+    <button data-v="dewa" aria-pressed="false"><b>Dewa</b></button></div></div>
+  <label class="check"><input type="checkbox" id="hintBot"><span>Bisikan Dewa (peluang menang)</span></label>
+  <div class="row"><button class="ghost" data-close>Batal</button><button class="go" id="goBot"><span>GAS!</span></button></div>
+</div></div>
+
+<div class="overlay" id="setupHot" hidden><div class="panel" style="--c:var(--lm)">
+  <h2>Satu HP</h2><p class="sub">Gantian pegang HP.</p>
+  <div id="hotSeats"></div>
+  <div class="row"><button class="ghost" data-close>Batal</button><button class="go" id="goHot"><span>GAS!</span></button></div>
+</div></div>
+
+<div class="overlay" id="setupOnline" hidden><div class="panel" style="--c:var(--mg)">
+  <h2>Main Bareng</h2>
+  <div id="onlineBody"><p class="sub">Menyambungkan…</p></div>
+</div></div>
+
+<div class="overlay" id="rulesPanel" hidden><div class="panel" style="--c:var(--am)">
+  <h2>Aturan</h2>
+  <ol class="rules">
+    <li>4 pemain, 28 kartu, masing-masing 7. Giliran berlawanan arah jarum jam: dari kamu ke kanan, atas, lalu kiri.</li>
+    <li>Game pertama: pemegang 0-0 wajib membuka dengan 0-0.</li>
+    <li>Pemenang bebas membuka game berikutnya dengan kartu apa saja.</li>
+    <li>Wajib jalan kalau ada kartu yang cocok. Kalau tidak, otomatis pas.</li>
+    <li>Habis kartu duluan menang. Yang kalah adalah pemain dengan skor terbanyak.</li>
+    <li>Gaple mati selalu siang (kedua ujung sama), dan langsung dihitung begitu angkanya habis. Kalau kartu angka itu tinggal balaknya, pemegang balak itulah yang siang. Pembuat siang menang kalau skornya (jumlah titik di tangan) paling kecil, seri tetap menang. Kalau tidak, dia kalah, skor terkecil yang menang, dan game berikutnya wajib dibuka balak angka siang oleh pemegangnya.</li>
+    <li>5 balak atau lebih di tangan: langsung menang. Skor terbanyak yang mengocok.</li>
+    <li>Balak kosong mati: 0-0 belum turun padahal 0-1 sampai 0-6 sudah turun. Dihitung skor 25 saat gaple mati.</li>
+  </ol>
+  <div class="row"><button class="go" data-close><span>SIAP</span></button></div>
+</div></div>
+
+<div class="overlay" id="result" hidden><div class="panel" id="resultPanel">
+  <div class="verdict" id="resV"></div><h2 id="resT" style="font-size:24px"></h2><p class="sub" id="resS"></p>
+  <div class="lb" id="resLB"></div>
+  <div class="row"><button class="ghost" id="resMenu">Menu</button><button class="go" id="resNext"><span>LANJUT</span></button></div>
+</div></div>
+
+<div class="overlay" id="scorePanel" hidden><div class="panel" style="--c:var(--am)">
+  <h2>Papan Skor</h2><p class="sub">Merah: kalah. Hitam: garis berjalan.</p>
+  <div class="lb" id="scoreLB"></div>
+  <div class="lb" id="dblLB"></div>
+  <div class="row"><button class="go" data-close><span>OKE</span></button></div>
+</div></div>
+
+<div class="overlay" id="curtain" hidden><div class="panel" style="--c:var(--lm);text-align:center">
+  <p class="sub">Serahkan HP ke</p>
+  <h2 id="curName" style="font-size:44px"></h2>
+  
+  <div class="row"><button class="go" id="curGo"><span>BUKA KARTU</span></button></div>
+</div></div>
+
+<div class="overlay" id="quit" hidden><div class="panel" style="--c:var(--red)">
+  <h2>Keluar?</h2><p class="sub" id="quitS">Permainan ini akan ditutup.</p>
+  <div class="row"><button class="ghost" data-close>Lanjut main</button><button class="go" id="quitGo" style="background:var(--red);color:#fff"><span>KELUAR</span></button></div>
+</div></div>
+
+<script>
+{
+'use strict';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const COL = ['#19f0ff', '#ff2bd6', '#b6ff2e', '#ffb800'];
+const LV = { santai: 'Santai', jago: 'Jago', dewa: 'Dewa', human: 'Manusia' };
+const BOTN = ['Si Nitro', 'Si Drift', 'Si Turbo', 'Si Knalpot'];
+const DEAD00 = 25, DEWA_DEALS = 260, HINT_DEALS = 420;
+const store = { get(k, d) { try { const v = localStorage.getItem('gu.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('gu.' + k, JSON.stringify(v)); } catch (e) {} } };
+
+// ================= engine =================
+function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const TILES = []; for (let i = 0; i < 7; i++) for (let j = i; j < 7; j++) TILES.push([i, j]);
+const has = (t, n) => t[0] === n || t[1] === n;
+const same = (a, b) => a[0] === b[0] && a[1] === b[1];
+const shuffle = (a, r) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const playsOf = (G) => G.history.filter((h) => !h.x);
+const zerosPlayed = (G) => playsOf(G).filter((h) => h.t[0] === 0 && h.t[1] !== 0).length;
+const pipsOf = (h, zp) => h.reduce((a, t) => a + (t[0] === 0 && t[1] === 0 && zp >= 6 ? DEAD00 : t[0] + t[1]), 0);
+const clone = (o) => JSON.parse(JSON.stringify(o));
+
+function newMatch(players, seed) { const M = { players, score: [0, 0, 0, 0], gameNo: 1, open: { type: 'zero' }, seed: seed >>> 0, game: null }; M.game = startGame(M); return M; }
+// Each deal draws fresh randomness from the browser's crypto source, independent of every earlier game.
+function cryptoRand() { const a = new Uint32Array(2); crypto.getRandomValues(a); return (a[0] * 2 ** 21 + (a[1] >>> 11)) / 2 ** 53; }
+function startGame(M) {
+  const r = typeof crypto !== 'undefined' && crypto.getRandomValues ? cryptoRand : rng((M.seed + M.gameNo * 7919) >>> 0), d = shuffle(TILES, r);
+  const hands = [0, 1, 2, 3].map((p) => d.slice(p * 7, p * 7 + 7).sort((a, b) => a[0] - b[0] || a[1] - b[1]));
+  M.dbl = M.dbl || [[], [], [], []];
+  hands.forEach((h, q) => M.dbl[q].push(h.filter((t) => t[0] === t[1]).length));
+  const G = { hands, history: [], ends: null, turn: 0, pass: 0, last: 0, status: 'play', open: M.open, winner: -1, reason: null, siang: null, shuffler: -1, leftover: null, nextOpen: null };
+  const b5 = hands.findIndex((h) => h.filter((t) => t[0] === t[1]).length >= 5);
+  if (b5 >= 0) {
+    G.leftover = hands.map((h) => pipsOf(h, 0));
+    let sh = -1; for (let p = 0; p < 4; p++) if (p !== b5 && (sh < 0 || G.leftover[p] > G.leftover[sh])) sh = p;
+    Object.assign(G, { status: 'over', reason: 'balak5', winner: b5, shuffler: sh, nextOpen: { type: 'free', leader: b5 } });
+    M.score[b5]++; addLines(M, G);
+    return G;
+  }
+  const o = M.open;
+  if (o.type === 'free') G.turn = o.leader;
+  else { const n = o.type === 'zero' ? 0 : o.n; G.turn = hands.findIndex((h) => h.some((t) => t[0] === n && t[1] === n)); }
+  G.last = G.turn;
+  return G;
+}
+function legal(G, p) {
+  if (G.status !== 'play' || G.turn !== p) return [];
+  const hand = G.hands[p];
+  if (!G.ends) {
+    const o = G.open;
+    if (o.type !== 'free') { const n = o.type === 'zero' ? 0 : o.n; return hand.filter((t) => t[0] === n && t[1] === n).map((t) => ({ t, s: 'O' })); }
+    return hand.map((t) => ({ t, s: 'O' }));
+  }
+  const [l, r] = G.ends, out = [];
+  for (const t of hand) { const fl = has(t, l), fr = has(t, r); if (fl) out.push({ t, s: 'L' }); if (fr && !(fl && l === r)) out.push({ t, s: 'R' }); }
+  return out;
+}
+const canPlay = (G, p) => !G.ends || G.hands[p].some((t) => has(t, G.ends[0]) || has(t, G.ends[1]));
+function nextEnds(e, t, s) { if (!e) return [t[0], t[1]]; let [l, r] = e; if (s === 'L') l = t[0] === l ? t[1] : t[0]; else r = t[0] === r ? t[1] : t[0]; return [l, r]; }
+function applyMove(M0, mv) {
+  const M = clone(M0), G = M.game, p = G.turn;
+  const i = G.hands[p].findIndex((t) => same(t, mv.t));
+  if (i < 0 || !legal(G, p).some((m) => same(m.t, mv.t) && m.s === mv.s)) return M0;
+  G.hands[p].splice(i, 1);
+  G.ends = nextEnds(G.ends, mv.t, mv.s);
+  G.history.push({ p, t: mv.t.slice(), s: mv.s, e: G.ends.slice() });
+  G.pass = 0; G.last = p;
+  if (!G.hands[p].length) { finish(M, p, 'domino'); return M; }
+  // SIANG: both ends show X. Decide at once instead of passing around the table.
+  if (G.ends[0] === G.ends[1]) {
+    const x = G.ends[0], left = [];
+    G.hands.forEach((h, q) => h.forEach((t) => { if (has(t, x)) left.push({ q, t }); }));
+    if (!left.length) { resolveLock(M); return M; }                       // X is exhausted: the board is closed now
+    if (left.length === 1 && left[0].t[0] === x && left[0].t[1] === x) {   // only balak X is left: its holder is the one who siangs
+      const q = left[0].q;
+      G.hands[q].splice(G.hands[q].findIndex((t) => t[0] === x && t[1] === x), 1);
+      G.history.push({ p: q, t: [x, x], s: 'R', e: [x, x], auto: 1 });
+      G.last = q;
+      if (!G.hands[q].length) { finish(M, q, 'domino'); return M; }
+      resolveLock(M, true); return M;
+    }
+  }
+  let q = (p + 1) % 4;
+  while (!canPlay(G, q)) {
+    G.history.push({ p: q, x: 1, e: G.ends.slice() });
+    if (++G.pass >= 4) { resolveLock(M); return M; }
+    q = (q + 1) % 4;
+  }
+  G.turn = q;
+  return M;
+}
+function finish(M, w, reason) {
+  const G = M.game, zp = zerosPlayed(G);
+  Object.assign(G, { status: 'over', winner: w, reason, leftover: G.hands.map((h) => pipsOf(h, zp)), nextOpen: { type: 'free', leader: w } });
+  M.score[w]++; addLines(M);
+}
+// Garis skor: the game's loser (highest skor) starts "running"; every running player who did not win
+// gets one more line each game; winning a game stops it. Lines already drawn stay.
+function addLines(M, G = M.game) {
+  const w = G.winner, lo = loserOf(G);
+  M.lines = M.lines || [0, 0, 0, 0]; M.running = M.running || [false, false, false, false];
+  M.running[lo] = true;
+  G.linesAdded = [];
+  if (!M.marks) M.marks = [0, 1, 2, 3].map((p) => Array(M.lines[p]).fill('r'));
+  for (let p = 0; p < 4; p++) if (p !== w && M.running[p]) { M.lines[p]++; M.marks[p].push(p === lo ? 'r' : 'k'); G.linesAdded.push(p); }
+  G.stopped = M.running[w] ? w : -1;
+  M.running[w] = false;
+}
+function resolveLock(M, byBalak = false) {
+  const G = M.game, zp = zerosPlayed(G), sums = G.hands.map((h) => pipsOf(h, zp)), mn = Math.min(...sums), c = G.last, n = G.ends[0];
+  let w;
+  if (sums[c] === mn) w = c;
+  else { let b = null; for (let k = 1; k <= 4; k++) { const p = (c + k) % 4; if (!b || sums[p] < b.s || (sums[p] === b.s && G.hands[p].length < b.c)) b = { p, s: sums[p], c: G.hands[p].length }; } w = b.p; }
+  const ok = w === c;
+  Object.assign(G, { status: 'over', winner: w, reason: 'siang', siang: { n, p: c, ok, byBalak }, leftover: sums, nextOpen: ok ? { type: 'free', leader: w } : { type: 'double', n } });
+  M.score[w]++; addLines(M);
+}
+function nextGame(M0) { const M = clone(M0); M.open = M.game.nextOpen; M.gameNo++; M.game = startGame(M); return M; }
+
+// ================= bots =================
+function ctxOf(G) {
+  const playedCnt = Array(7).fill(0), voids = [0, 0, 0, 0];
+  for (const h of G.history) { if (h.x) voids[h.p] |= (1 << h.e[0]) | (1 << h.e[1]); else { playedCnt[h.t[0]]++; if (h.t[1] !== h.t[0]) playedCnt[h.t[1]]++; } }
+  return { playedCnt, voids };
+}
+// heuristic policy (the "all known tricks" player); returns [handIndex, side] or null
+function policy(p, hands, ends, playedCnt, voids, rnd, eps) {
+  const hand = hands[p], moves = [];
+  for (let i = 0; i < hand.length; i++) { const t = hand[i], fl = has(t, ends[0]), fr = has(t, ends[1]); if (fl) moves.push([i, 'L']); if (fr && !(fl && ends[0] === ends[1])) moves.push([i, 'R']); }
+  if (moves.length <= 1) return moves[0] || null;
+  if (rnd && rnd() < eps) return moves[Math.floor(rnd() * moves.length)];
+  const own = Array(7).fill(0); hand.forEach((t) => { own[t[0]]++; if (t[1] !== t[0]) own[t[1]]++; });
+  const unseen = (n) => 7 - playedCnt[n] - own[n], myP = hand.reduce((a, t) => a + t[0] + t[1], 0);
+  let best = null, bv = -1e9;
+  for (const [i, side] of moves) {
+    const t = hand[i], [a, b] = t, e = side === 'L' ? [a === ends[0] ? b : a, ends[1]] : [ends[0], a === ends[1] ? b : a];
+    const rest = own.slice(); rest[a]--; if (b !== a) rest[b]--;
+    let v = hand.length <= 3 ? a + b : 0;
+    if (a === b) v += own[a] <= 1 ? 9 : 4;
+    if (a === 0 && b === 0 && unseen(0) <= 2) v += 15;
+    let pl = 0; for (let j = 0; j < hand.length; j++) if (j !== i && (has(hand[j], e[0]) || has(hand[j], e[1]))) pl++;
+    v += pl * 2.5 + (rest[e[0]] > 0) * 1.5 + (rest[e[1]] > 0) * 1.5;
+    const nx = (p + 1) % 4; v += ((voids[nx] >> e[0]) & 1) * 3 + ((voids[nx] >> e[1]) & 1) * 3;
+    for (const x of e[0] === e[1] ? [e[0]] : e) if (unseen(x) === 0 && rest[x] > 0) v += 4;
+    if (e[0] === e[1] && unseen(e[0]) === 0 && rest[e[0]] === 0) { let lo = 1e9; for (let q = 0; q < 4; q++) if (q !== p) lo = Math.min(lo, hands[q].length * 6); v += myP - a - b <= lo * 0.6 ? 50 : -50; }
+    if (v > bv) { bv = v; best = [i, side]; }
+  }
+  return best;
+}
+function rollout(hands, ends, pc, voids, turn, last, rnd) {
+  let pass = 0;
+  for (let step = 0; step < 120; step++) {
+    const mv = policy(turn, hands, ends, pc, voids, rnd, 0.08);
+    if (!mv) { voids[turn] |= (1 << ends[0]) | (1 << ends[1]); if (++pass >= 4) break; turn = (turn + 1) % 4; continue; }
+    const [i, side] = mv, t = hands[turn][i];
+    hands[turn].splice(i, 1); pc[t[0]]++; if (t[1] !== t[0]) pc[t[1]]++;
+    ends = side === 'L' ? [t[0] === ends[0] ? t[1] : t[0], ends[1]] : [ends[0], t[0] === ends[1] ? t[1] : t[0]];
+    pass = 0; last = turn;
+    if (!hands[turn].length) return turn;
+    turn = (turn + 1) % 4;
+  }
+  const zp = pc[0] - (hands.some((h) => h.some((t) => t[0] === 0 && t[1] === 0)) ? 0 : 1);
+  const sums = hands.map((h) => pipsOf(h, zp)), mn = Math.min(...sums);
+  if (sums[last] === mn) return last;
+  let b = null; for (let k = 1; k <= 4; k++) { const p = (last + k) % 4; if (!b || sums[p] < b.s || (sums[p] === b.s && hands[p].length < b.c)) b = { p, s: sums[p], c: hands[p].length }; }
+  return b.p;
+}
+function dealOpp(unseen, me, counts, voids, rnd) {
+  for (let tries = 0; tries < 40; tries++) {
+    const hands = [[], [], [], []], cap = counts.slice(); cap[me] = 0;
+    const order = unseen.map((t) => ({ t, ok: [0, 1, 2, 3].filter((q) => q !== me && !((voids[q] >> t[0]) & 1) && !((voids[q] >> t[1]) & 1)), r: rnd() })).sort((x, y) => x.ok.length - y.ok.length || x.r - y.r);
+    let fail = false;
+    for (const { t, ok } of order) {
+      const av = ok.filter((q) => cap[q] > 0); if (!av.length) { fail = true; break; }
+      let x = rnd() * av.reduce((a, q) => a + cap[q], 0), pick = av[0];
+      for (const q of av) { x -= cap[q]; if (x <= 0) { pick = q; break; } }
+      hands[pick].push(t); cap[pick]--;
+    }
+    if (!fail) return hands;
+  }
+  const sh = shuffle(unseen, rnd), hands = [[], [], [], []]; let k = 0;
+  for (let q = 0; q < 4; q++) if (q !== me) for (let c = 0; c < counts[q]; c++) hands[q].push(sh[k++]);
+  return hands;
+}
+// Monte Carlo judge: win chance of each legal move, from what player p can know
+function judge(G, p, moves, deals, seed) {
+  const rnd = rng(seed), { playedCnt, voids } = ctxOf(G), hand = G.hands[p];
+  const played = new Set(playsOf(G).map((h) => h.t[0] + '-' + h.t[1]));
+  const unseen = TILES.filter((t) => !played.has(t[0] + '-' + t[1]) && !hand.some((h) => same(h, t)));
+  const counts = G.hands.map((h) => h.length), wins = moves.map(() => 0);
+  for (let d = 0; d < deals; d++) {
+    const opp = dealOpp(unseen, p, counts, voids, rnd), ds = Math.floor(rnd() * 2 ** 31);
+    moves.forEach((m, mi) => {
+      const hands = opp.map((h) => h.slice()); hands[p] = hand.filter((t) => !same(t, m.t));
+      const pc = playedCnt.slice(); pc[m.t[0]]++; if (m.t[1] !== m.t[0]) pc[m.t[1]]++;
+      const w = hands[p].length === 0 ? p : rollout(hands, nextEnds(G.ends, m.t, m.s), pc, voids.slice(), (p + 1) % 4, p, rng(ds));
+      if (w === p) wins[mi]++;
+    });
+  }
+  return wins.map((w) => w / deals);
+}
+function openPick(hand, moves) {
+  const cnt = Array(7).fill(0); hand.forEach((t) => { cnt[t[0]]++; if (t[1] !== t[0]) cnt[t[1]]++; });
+  let bi = 0, bv = -1e9; moves.forEach((m, i) => { const [a, b] = m.t; const v = (a === b ? 100 + cnt[a] * 10 : 0) + (cnt[a] + cnt[b]) * 3 + (a + b) * 0.1; if (v > bv) { bv = v; bi = i; } });
+  return bi;
+}
+// What player p may know: their own hand, the table, and how many cards each other player holds.
+// Every other hand is masked, so no bot level (and no hint) can read anyone else's cards.
+function viewFor(G, p) { return Object.assign({}, G, { hands: G.hands.map((h, q) => (q === p ? h.map((t) => t.slice()) : h.map(() => null))) }); }
+function botMove(M) {
+  const p = M.game.turn, G = viewFor(M.game, p), mv = legal(G, p), lv = M.players[p].level || 'jago';
+  if (mv.length <= 1) return mv[0];
+  const heaviest = () => mv.reduce((b, m) => (m.t[0] + m.t[1] > b.t[0] + b.t[1] ? m : b), mv[0]);
+  if (lv === 'santai') return heaviest();
+  if (!G.ends) return mv[openPick(G.hands[p], mv)];
+  if (lv === 'jago') {
+    const { playedCnt, voids } = ctxOf(G), r = policy(p, G.hands, G.ends, playedCnt, voids, null, 0);
+    const t = G.hands[p][r[0]]; return mv.find((m) => same(m.t, t) && m.s === r[1]) || mv[0];
+  }
+  const v = judge(G, p, mv, DEWA_DEALS, (M.seed ^ (G.history.length * 2654435761)) >>> 0);
+  let bi = 0; v.forEach((x, i) => { if (x > v[bi]) bi = i; });
+  return mv[bi];
+}
+
+// ================= drawing =================
+const PIPS = { 0: [], 1: [[.5, .5]], 2: [[.27, .27], [.73, .73]], 3: [[.25, .25], [.5, .5], [.75, .75]], 4: [[.27, .27], [.73, .27], [.27, .73], [.73, .73]], 5: [[.25, .25], [.75, .25], [.5, .5], [.25, .75], [.75, .75]], 6: [[.27, .22], [.73, .22], [.27, .5], [.73, .5], [.27, .78], [.73, .78]] };
+const half = (n, x, y, u) => PIPS[n].map(([px, py]) => `<circle cx="${(x + px * u).toFixed(1)}" cy="${(y + py * u).toFixed(1)}" r="${(u * .1).toFixed(1)}" fill="${n === 1 ? '#e0213f' : '#17161c'}"/>`).join('');
+// A thin kartu gaple lying on the table: paper face, fine edge, inner frame, soft shadow.
+function tileSVG(x, y, u, v, a, b, opt = {}) {
+  const w = v ? u : 2 * u, h = v ? 2 * u : u, r = u * .11, edge = opt.glow, i = u * .07;
+  const shadow = opt.flat ? '' : `<rect x="${x + u * .05}" y="${y + u * .1}" width="${w}" height="${h}" rx="${r}" fill="rgba(0,0,0,.55)"/>`;
+  return `<g class="${opt.cls || ''}"${opt.style ? ` style="${opt.style}"` : ''}>${shadow}<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${opt.face || '#f6f2e7'}" stroke="${edge || 'rgba(0,0,0,.5)'}" stroke-width="${edge ? u * .1 : u * .025}"/>` +
+    `<rect x="${x + i}" y="${y + i}" width="${w - 2 * i}" height="${h - 2 * i}" rx="${r * .6}" fill="none" stroke="rgba(0,0,0,.13)" stroke-width="${u * .02}"/>` +
+    (v ? `<line x1="${x + u * .18}" x2="${x + u * .82}" y1="${y + u}" y2="${y + u}" stroke="rgba(0,0,0,.4)" stroke-width="${u * .03}"/>` + half(a, x, y, u) + half(b, x, y + u, u)
+      : `<line y1="${y + u * .18}" y2="${y + u * .82}" x1="${x + u}" x2="${x + u}" stroke="rgba(0,0,0,.4)" stroke-width="${u * .03}"/>` + half(a, x, y, u) + half(b, x + u, y, u)) + '</g>';
+}
+function layout(open, left, right, L) {
+  // Paper gaple: each new card's matching half lies on top of the previous card's open half.
+  // Doubles lie flat like any other card. At the table edge a card turns down (or up) to start a new row.
+  const GAP = .62, out = [{ x: -1, y: -.5, v: false, a: open[0], b: open[1], id: open.id }];
+  const arm = (list, side) => {
+    let dir = side, y = 0, ox = side > 0 ? 0 : -1, turned = false; // ox = left edge of the open half
+    for (const t of list) {
+      if (!turned && (dir > 0 ? ox + 2 > L : ox - 1 < -L)) {
+        out.push({ x: ox, y: side > 0 ? y - .5 : y - 1.5, v: true, a: side > 0 ? t.i : t.o, b: side > 0 ? t.o : t.i, id: t.id });
+        y += side * (1 + GAP); dir = -dir; turned = true; continue;
+      }
+      out.push({ x: dir > 0 ? ox : ox - 1, y: y - .5, v: false, a: dir > 0 ? t.i : t.o, b: dir > 0 ? t.o : t.i, id: t.id });
+      ox += dir; turned = false;
+    }
+  };
+  arm(right, 1); arm(left, -1);
+  return out;
+}
+function chainOf(G) {
+  let open = null; const left = [], right = []; let e = null;
+  G.history.forEach((h, idx) => {
+    if (h.x) return;
+    if (!open) { open = [h.t[0], h.t[1]]; open.id = idx; e = h.e; return; }
+    if (h.s === 'L') { const i = e[0]; left.push({ i, o: h.t[0] === i ? h.t[1] : h.t[0], id: idx }); }
+    else { const i = e[1]; right.push({ i, o: h.t[0] === i ? h.t[1] : h.t[0], id: idx }); }
+    e = h.e;
+  });
+  return { open, left, right };
+}
+
+// ================= app state =================
+// S.mode: 'bot' | 'hot' | 'online'; S.M: match; S.viewer: seat whose hand is shown
+const S = { mode: null, M: null, viewer: 0, hints: false, sel: null, hintVals: null, hintKey: '', botTimer: null, lastLen: -1, lastGame: -1, curtainFor: -1, resultShown: '', shown: 0, shownGame: -1, passPhase: -1, popPass: -1, pumpTimer: null, animating: false, caught: true };
+const nameOf = (p) => { const pl = S.M.players[p]; if (pl.kind === 'human' && S.mode === 'online') return NET.names[pl.uid] || pl.name || 'Pemain'; return pl.name || BOTN[p]; };
+const isHuman = (p) => S.M.players[p].kind === 'human';
+const mySeatOnline = () => S.M.players.findIndex((pl) => pl.kind === 'human' && pl.uid === NET.uid);
+function canAct(p) { if (S.mode === 'online') return p === mySeatOnline(); return isHuman(p); }
+
+function show(id) { for (const s of ['menu', 'game']) $(s).hidden = s !== id; }
+function openPanel(id) { $(id).hidden = false; const f = $(id).querySelector('input,button.go'); if (f) setTimeout(() => f.focus(), 30); }
+function closePanels() { document.querySelectorAll('.overlay').forEach((o) => { if (!['result', 'curtain'].includes(o.id)) o.hidden = true; }); }
+document.addEventListener('click', (e) => {
+  const op = e.target.closest('[data-open]'); if (op) { const id = op.dataset.open; if (id === 'setupOnline') onlineOpen(); else if (id === 'setupHot') buildHotSeats(); openPanel(id); }
+  if (e.target.closest('[data-close]')) e.target.closest('.overlay').hidden = true;
+});
+
+// ---------- setup: vs bot ----------
+$('nameBot').value = store.get('name', 'Kamu');
+let botLevel = store.get('lv', 'jago');
+const setSeg = (box, v) => box.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+setSeg($('lvBot'), botLevel);
+$('lvBot').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; botLevel = b.dataset.v; setSeg($('lvBot'), botLevel); };
+$('hintBot').checked = store.get('hints', false);
+$('goBot').onclick = () => {
+  const name = ($('nameBot').value || 'Kamu').trim().slice(0, 14); store.set('name', name); store.set('lv', botLevel); store.set('hints', $('hintBot').checked);
+  const players = [{ kind: 'human', name }, ...[1, 2, 3].map((i) => ({ kind: 'bot', level: botLevel, name: BOTN[i - 1] }))];
+  startLocal('bot', newMatch(players, Date.now()), $('hintBot').checked);
+};
+// ---------- setup: hot seat ----------
+function buildHotSeats() {
+  const saved = store.get('hot', [{ k: 'human', n: store.get('name', 'Kamu') }, { k: 'human', n: 'Teman' }, { k: 'jago', n: '' }, { k: 'jago', n: '' }]);
+  $('hotSeats').innerHTML = saved.map((s, i) => `<div class="seatrow" style="--c:${COL[i]}"><i></i><input type="text" maxlength="14" id="hn${i}" value="${esc(s.n || '')}" placeholder="${i ? BOTN[i - 1] : 'Nama'}" aria-label="Nama kursi ${i + 1}"><select id="hk${i}" aria-label="Jenis kursi ${i + 1}">${['human', 'santai', 'jago', 'dewa'].map((k) => `<option value="${k}"${k === s.k ? ' selected' : ''}>${k === 'human' ? 'Manusia' : 'Bot ' + LV[k]}</option>`).join('')}</select></div>`).join('')
+    + '';
+}
+$('goHot').onclick = () => {
+  const seats = [0, 1, 2, 3].map((i) => ({ k: $('hk' + i).value, n: $('hn' + i).value.trim().slice(0, 14) }));
+  if (seats.filter((s) => s.k === 'human').length < 2) { $('hk1').value = 'human'; return; }
+  store.set('hot', seats);
+  const players = seats.map((s, i) => (s.k === 'human' ? { kind: 'human', name: s.n || 'Pemain ' + (i + 1) } : { kind: 'bot', level: s.k, name: s.n || BOTN[i ? i - 1 : 3] }));
+  startLocal('hot', newMatch(players, Date.now()), false);
+};
+
+function startLocal(mode, M, hints) {
+  closePanels(); leaveOnline();
+  Object.assign(S, { mode, M, hints, sel: null, hintVals: null, hintKey: '', lastLen: -1, lastGame: -1, curtainFor: -1, resultShown: '', shown: M.game.history.length, shownGame: M.gameNo, passPhase: -1, popPass: -1 });
+  S.viewer = mode === 'bot' ? 0 : M.players.findIndex((p) => p.kind === 'human');
+  $('btnHint').setAttribute('aria-pressed', String(hints));
+  show('game'); pump();
+}
+
+// ---------- game flow ----------
+function setM(M) { S.M = M; S.sel = null; S.hintVals = null; if (S.mode !== 'online') saveHot(); pump(); }
+// What the table shows: the game as it stood after the first S.shown events, so plays and passes can be replayed one by one.
+function viewOf(M) {
+  const G = M.game, n = G.history.length, k = S.shownGame === M.gameNo ? Math.min(S.shown, n) : n;
+  if (k >= n) return { G, caught: true };
+  const hands = G.hands.map((h) => h.slice());
+  for (let i = n - 1; i >= k; i--) { const h = G.history[i]; if (!h.x) hands[h.p].push(h.t.slice()); }
+  hands.forEach((h) => h.sort((a, b) => a[0] - b[0] || a[1] - b[1]));
+  return { G: Object.assign({}, G, { hands, history: G.history.slice(0, k), ends: k ? G.history[k - 1].e : null, turn: G.history[k].p, status: 'play' }), caught: false };
+}
+// Reveal pending events with pauses: a pass first shows whose turn it is, then stamps PAS.
+function pump() {
+  clearTimeout(S.pumpTimer); clearTimeout(S.botTimer);
+  const M = S.M; if (!M || $('game').hidden) return;
+  const G = M.game, n = G.history.length;
+  if (S.shownGame !== M.gameNo) { S.shownGame = M.gameNo; S.shown = 0; S.passPhase = -1; }
+  if (S.shown < n) {
+    S.animating = true;
+    const h = G.history[S.shown];
+    if (h.x && S.passPhase !== S.shown) { S.passPhase = S.shown; S.popPass = -1; render(); S.pumpTimer = setTimeout(pump, 800); return; }
+    S.popPass = h.x ? S.shown : -1;
+    S.shown++; render();
+    S.pumpTimer = setTimeout(pump, h.x ? 1300 : S.shown < n ? 950 : 450);
+    return;
+  }
+  S.animating = false; S.popPass = -1; render(); tick();
+}
+function tick() {
+  clearTimeout(S.botTimer);
+  const M = S.M, G = M.game;
+  if (G.status === 'over') { S.botTimer = setTimeout(() => showResult(), 1800); return; }
+  const p = G.turn;
+  if (!isHuman(p)) {
+    if (S.mode === 'online') { netMaybeBot(); return; }
+    S.botTimer = setTimeout(() => { if (S.M !== M) return; setM(applyMove(M, botMove(M))); }, M.players[p].level === 'dewa' ? 1100 : 1400);
+    return;
+  }
+  if (S.mode === 'hot' && S.viewer !== p) { S.curtainFor = p; $('curName').textContent = nameOf(p); $('curtain').hidden = false; return; }
+  if (S.hints && canAct(p)) computeHints();
+}
+$('curGo').onclick = () => { S.viewer = S.curtainFor; $('curtain').hidden = true; render(); if (S.hints) computeHints(); };
+function computeHints() {
+  const G = S.M.game, p = G.turn, mv = legal(G, p), key = S.M.gameNo + ':' + G.history.length;
+  if (mv.length < 2 || S.hintKey === key) return;
+  S.hintKey = key; S.hintVals = null; render();
+  setTimeout(() => { if (S.M.game !== G) return; S.hintVals = { key, mv, v: G.ends ? judge(viewFor(G, p), p, mv, HINT_DEALS, 99 + G.history.length) : mv.map(() => null) }; render(); }, 40);
+}
+function humanPlay(mv) {
+  const M = S.M; if (!canAct(M.game.turn)) return;
+  const M2 = applyMove(M, mv); if (M2 === M) return;
+  if (S.mode === 'online') netPushMove(M2); else setM(M2);
+}
+
+// ---------- render ----------
+let bannerTimer = null;
+function banner(big, small, color) {
+  const b = $('banner'); $('banB').textContent = big; $('banS').textContent = small || ''; b.style.setProperty('--bc', color || 'var(--mg)');
+  b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
+}
+function openText(G) { const o = G.open; return o.type === 'zero' ? 'Wajib buka 0-0' : o.type === 'double' ? `Wajib buka balak ${o.n} (siang gagal)` : `${nameOf(o.leader)} buka bebas`; }
+const miniCard = (t, c) => `<svg viewBox="0 0 80 40" aria-label="${t[0]}-${t[1]}">${tileSVG(0, 0, 40, false, t[0], t[1], { flat: true, glow: c })}</svg>`;
+function playedRow(G, p) {
+  const list = G.history.filter((h) => !h.x && h.p === p);
+  return `<div class="played" aria-label="Kartu yang dibuang">${list.slice().reverse().map((h) => miniCard(h.t, COL[p])).join('')}</div>`;
+}
+const MARKC = { r: '#d81e3c', k: '#1b1a20' };
+// Tally marks: |||| then the fifth line slashes across them. Each line keeps its own colour.
+function tallyMarks(marks, h = 14) {
+  if (!marks.length) return '';
+  const col = (m) => MARKC[m] || m, sw = h > 16 ? 2.8 : 2, sp = h * .3, pad = h * .24, W = 2 * pad + 3 * sp;
+  const groups = [];
+  for (let g = 0; g < marks.length; g += 5) {
+    const m = marks.slice(g, g + 5); let out = '';
+    for (let k = 0; k < Math.min(4, m.length); k++) out += `<line x1="${(pad + k * sp).toFixed(1)}" x2="${(pad + k * sp).toFixed(1)}" y1="2" y2="${h - 2}" stroke="${col(m[k])}"/>`;
+    if (m.length === 5) out += `<line x1="${(pad * .25).toFixed(1)}" y1="${h - 3}" x2="${(W - pad * .25).toFixed(1)}" y2="3" stroke="${col(m[4])}"/>`;
+    groups.push(`<svg class="tg" width="${W.toFixed(0)}" height="${h}" viewBox="0 0 ${W.toFixed(1)} ${h}" stroke-width="${sw}" stroke-linecap="round" aria-hidden="true">${out}</svg>`);
+  }
+  return `<span class="tgs" role="img" aria-label="${marks.length} garis">${groups.join('')}</span>`;
+}
+function tally(n, color, h = 14) { return n ? tallyMarks(Array(n).fill(color), h) : '<span class="t0">–</span>'; }
+const marksOf = (M, p) => (M.marks && M.marks[p] ? M.marks[p] : Array(M.lines ? M.lines[p] : 0).fill('r'));
+// on dark panels the black lines sit on a small paper chip so they stay visible
+const paperTally = (marks, h) => (marks.length ? `<span class="paper">${tallyMarks(marks, h)}</span>` : '');
+const linesOf = (M, p) => (M.lines ? M.lines[p] : 0);
+const runningOf = (M, p) => !!(M.running && M.running[p]);
+const tallyTag = (M, p) => `<span class="tl" title="${linesOf(M, p)} garis${runningOf(M, p) ? ', masih berjalan' : ''}">${tally(linesOf(M, p), '#ff3b5c')}${runningOf(M, p) ? '<b class="run">jalan</b>' : ''}</span>`;
+function leftBox(G, p, over) {
+  const n = G.hands[p].length;
+  if (over) return `<div class="left"><small>skor</small><b>${G.leftover[p]}</b></div>`;
+  return `<div class="left${n <= 2 ? ' low' : ''}"><b>${n}</b><span class="backs">${G.hands[p].map(() => '<span></span>').join('')}</span></div>`;
+}
+function loserOf(G) {
+  if (G.reason === 'balak5') return G.shuffler;
+  if (G.reason === 'siang' && !G.siang.ok) return G.siang.p;
+  let b = -1; for (let k = 1; k < 4; k++) { const p = (G.winner + k) % 4; if (b < 0 || G.leftover[p] > G.leftover[b] || (G.leftover[p] === G.leftover[b] && G.hands[p].length > G.hands[b].length)) b = p; }
+  return b;
+}
+function renderSheet(M, caught) {
+  const G = M.game, pending = !caught && G.status === 'over' && G.linesAdded ? G.linesAdded : [];
+  const marks = (p) => { const m = marksOf(M, p); return pending.includes(p) ? m.slice(0, -1) : m; };
+  $('sheet').innerHTML = [0, 1, 2, 3].map((p) => `<div class="r" style="--c:${COL[p]}"><span class="dot"><i></i></span><span class="nm">${esc(nameOf(p))}</span><span class="tcell">${tallyMarks(marks(p), 26)}</span></div>`).join('');
+}
+function render() {
+  const M = S.M; if (!M) return; const VW = viewOf(M), G = VW.G, V = S.viewer; S.caught = VW.caught;
+  renderSheet(M, VW.caught);
+  const over = G.status === 'over', loser = over ? loserOf(G) : -1, active = over ? -1 : G.turn;
+  $('hudTitle').innerHTML = over ? 'Game selesai' : `Giliran <span style="color:${COL[active]}">${esc(active === meSeat() && canAct(active) ? 'kamu' : nameOf(active))}</span>`;
+  $('hudSub').textContent = `Game ${M.gameNo}`;
+  $('btnHint').hidden = S.mode === 'hot';
+  // events since last render
+  const newGame = S.lastGame !== M.gameNo;
+  if (!newGame && G.history.length > S.lastLen && S.lastLen >= 0) {
+    const fresh = G.history.slice(S.lastLen), lastPlay = [...fresh].reverse().find((h) => !h.x);
+    const zpNow = zerosPlayed(G), zpBefore = zpNow - fresh.filter((h) => !h.x && h.t[0] === 0 && h.t[1] !== 0).length;
+    const dead = zpNow >= 6 && zpBefore < 6 && !playsOf(G).some((h) => h.t[0] === 0 && h.t[1] === 0);
+    const newest = G.history[G.history.length - 1];
+    if (over) {
+      const me = meSeat(), how = G.reason === 'siang' ? `gaple mati · siang ${G.siang.n}` : 'habis kartu';
+      if (me === G.winner) banner('MENANG!', how, '#b6ff2e');
+      else if (me === loser) banner('KALAH', `${G.siang && !G.siang.ok ? 'siang gagal' : 'skor terbanyak'} · ${nameOf(G.winner)} menang`, '#ff3b5c');
+      else if (me >= 0) banner('AMAN', `${nameOf(G.winner)} menang · ${nameOf(loser)} kalah`, '#ffb800');
+      else banner(nameOf(G.winner) + ' MENANG', `${nameOf(loser)} kalah`, '#b6ff2e');
+    }
+    else if (newest && newest.x) banner(newest.p === meSeat() && canAct(newest.p) ? 'KAMU PAS' : nameOf(newest.p) + ' PAS', `tidak punya ${newest.e[0]} atau ${newest.e[1]}`, COL[newest.p]);
+    else if (dead) banner('0-0 MATI', 'balak kosong tidak bisa turun lagi', '#ff3b5c');
+    else if (lastPlay && lastPlay.e[0] === lastPlay.e[1] && playsOf(G).length > 1) banner('SIANG ' + lastPlay.e[0], nameOf(lastPlay.p), COL[lastPlay.p]);
+  }
+  if (newGame && G.reason === 'balak5') banner('BALAK 5!', nameOf(G.winner), COL[G.winner]);
+  const newIdx = !newGame && G.history.length > S.lastLen && !G.history[G.history.length - 1].x ? G.history.length - 1 : -1;
+  S.lastLen = G.history.length; S.lastGame = M.gameNo;
+
+  // who passed since the last play
+  const passed = new Set(); for (let k = G.history.length - 1; k >= 0 && G.history[k].x; k--) passed.add(G.history[k].p);
+  // rivals, counter-clockwise from me: the next player sits on my right, then top, then left
+  ['o3', 'o2', 'o1'].forEach((id, k) => {
+    const p = (V + k + 1) % 4, el = $(id), pl = M.players[p];
+    el.style.setProperty('--c', COL[p]);
+    const isTurn = active === p, popped = S.popPass >= 0 && G.history[S.popPass] && G.history[S.popPass].p === p && S.popPass === G.history.length - 1;
+    el.classList.toggle('turn', isTurn);
+    el.classList.toggle('won', over && G.winner === p); el.classList.toggle('lost', over && loser === p);
+    el.classList.toggle('passnow', popped);
+    const tag = over ? (G.winner === p ? '<span class="tag win">MENANG</span>' : loser === p ? '<span class="tag lose">KALAH</span>' : '')
+      : isTurn ? (pl.kind === 'bot' && S.caught ? '<span class="tag now">mikir…</span>' : '<span class="tag now">GILIRAN</span>')
+      : passed.has(p) ? `<span class="tag${popped ? ' pop' : ''}">PAS</span>` : '';
+    el.innerHTML = `${tag}<div class="nm"><i></i><span>${esc(nameOf(p))}</span></div>
+      ${leftBox(G, p, over)}
+      ${playedRow(G, p)}`;
+  });
+  // board
+  const svg = $('bsvg'), u = 40, ch = chainOf(G);
+  const W = svg.clientWidth || 360, H = svg.clientHeight || 240, L = Math.max(3.6, W / (2 * (W < 420 ? 40 : 54)) - 1.2);
+  if (ch.open) {
+    const tiles = layout(ch.open, ch.left, ch.right, L).sort((p, q) => p.id - q.id);
+    const minY = Math.min(-2.2, ...tiles.map((t) => t.y - .4)), maxY = Math.max(2.2, ...tiles.map((t) => t.y + (t.v ? 2 : 1) + .4));
+    const vbW = 2 * (L + 1.2), vbH = maxY - minY;
+    svg.setAttribute('viewBox', `${-(L + 1.2) * u} ${minY * u} ${vbW * u} ${vbH * u}`);
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    const lp = lastPlayIdx(G);
+    svg.innerHTML = tiles.map((t) => { const h = G.history[t.id]; return tileSVG(t.x * u, t.y * u, u, t.v, t.a, t.b, { cls: t.id === newIdx ? 'new' : '', glow: COL[h.p], style: t.id === lp ? `filter:drop-shadow(0 0 7px ${COL[h.p]}) drop-shadow(0 0 2px ${COL[h.p]})` : '' }); }).join('');
+  } else {
+    svg.setAttribute('viewBox', '-200 -60 400 120');
+    svg.innerHTML = `<text x="0" y="6" text-anchor="middle" font-size="18" fill="#9b99bb" font-family="Chakra Petch">${G.reason === 'balak5' ? 'Balak 5, tidak ada yang main' : esc(openText(G))}</text>`;
+  }
+  $('endpill').innerHTML = G.ends ? `Ujung <b>${G.ends[0]}</b> · <b>${G.ends[1]}</b>` : '';
+  // my area
+  const meP = V, myTurn = S.caught && G.status === 'play' && G.turn === meP && canAct(meP) && (S.mode !== 'hot' || $('curtain').hidden);
+  $('me').style.setProperty('--c', COL[meP]);
+  $('me').classList.toggle('myturn', active === meP && canAct(meP));
+  const zp = zerosPlayed(G), mv = myTurn ? legal(G, meP) : [];
+  const stCls = over ? (G.winner === meP ? ' win' : loser === meP ? ' lose' : ' safe') : active === meP && canAct(meP) ? ' now' : '';
+  const status = over ? (G.winner === meP ? 'MENANG' : loser === meP ? 'KALAH' : 'AMAN') : active === meP && canAct(meP) ? (S.caught ? 'GILIRANMU' : 'Giliranmu…') : passed.has(meP) ? 'Kamu pas' : `Menunggu ${nameOf(active)}`;
+  $('meinfo').innerHTML = `<b>${esc(nameOf(meP))}</b><span class="mycnt"><b>${G.hands[meP].length}</b>kartu</span><span>skor ${over ? G.leftover[meP] : pipsOf(G.hands[meP], zp)}</span><span class="st${stCls}">${status}</span>`;
+  $('mine').innerHTML = G.history.filter((h) => !h.x && h.p === meP).reverse().map((h) => miniCard(h.t, COL[meP])).join('');
+  const hv = S.hintVals && S.hintVals.key === M.gameNo + ':' + G.history.length ? S.hintVals : null;
+  const bestPer = (t) => { if (!hv) return null; let b = null; hv.mv.forEach((m, i) => { if (same(m.t, t) && hv.v[i] != null && (b == null || hv.v[i] > b)) b = hv.v[i]; }); return b; };
+  const top = hv ? Math.max(...hv.v.filter((x) => x != null)) : null;
+  $('hand').innerHTML = G.hands[meP].map((t, i) => {
+    const ok = mv.some((m) => same(m.t, t)), pc = ok ? bestPer(t) : null;
+    const cls = ['tb', myTurn ? (ok ? 'ok' : 'off') : '', S.sel && same(S.sel, t) ? 'sel' : ''].join(' ');
+    return `<button class="${cls}" data-i="${i}" aria-label="Kartu ${t[0]}-${t[1]}${ok ? ', bisa dimainkan' : ''}">${pc != null ? `<span class="pct${pc === top ? ' best' : ''}">${Math.round(pc * 100)}%</span>` : ''}<svg viewBox="0 0 40 80">${tileSVG(0, 0, 40, true, t[0], t[1], { flat: true })}</svg></button>`;
+  }).join('');
+  fitHand();
+  if (S.mode === 'online' && mySeatOnline() < 0) { $('hand').innerHTML = '<p style="color:var(--soft);margin:8px 0">Kamu menonton. Kursi akan terbuka kalau ada bot yang bisa digantikan.</p>'; $('meinfo').innerHTML = '<b>Penonton</b>'; }
+  // side picker
+  const sp = $('sidepick');
+  if (myTurn && S.sel) {
+    const opts = mv.filter((m) => same(m.t, S.sel));
+    sp.hidden = false;
+    sp.innerHTML = opts.map((m) => { const e = nextEnds(G.ends, m.t, m.s), i = hv ? hv.mv.findIndex((x) => same(x.t, m.t) && x.s === m.s) : -1;
+      return `<button data-side="${m.s}" class="sideopt">${e[0] === e[1] ? 'SIANG ' + e[0] : m.s === 'L' ? '◀ KIRI' : 'KANAN ▶'}</button>`; }).join('');
+  } else { sp.hidden = true; sp.innerHTML = ''; }
+}
+// cards keep an 8px gap; they only overlap when the row would not fit
+function fitHand() {
+  const h = $('hand'), cards = h.querySelectorAll('.tb'); if (!cards.length) return;
+  const tw = cards[0].getBoundingClientRect().width, room = h.clientWidth - 4, n = cards.length;
+  const gap = n > 1 ? Math.min(8, (room - n * tw) / (n - 1)) : 8;
+  h.style.setProperty('--ov', Math.max(gap, -tw * .45).toFixed(1) + 'px');
+}
+const lastPlayIdx = (G) => { for (let k = G.history.length - 1; k >= 0; k--) if (!G.history[k].x) return k; return -1; };
+$('hand').addEventListener('click', (e) => {
+  const b = e.target.closest('.tb'); if (!b) return;
+  const G = S.M.game, p = S.viewer; if (!S.caught || G.status !== 'play' || G.turn !== p || !canAct(p)) return;
+  const t = G.hands[p][+b.dataset.i], opts = legal(G, p).filter((m) => same(m.t, t));
+  if (!opts.length) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; }
+  // one option, or my very last card (it wins on either side): play it straight away
+  if (opts.length === 1 || G.hands[p].length === 1) { S.sel = null; humanPlay(opts[0]); return; }
+  S.sel = S.sel && same(S.sel, t) ? null : t; render();
+});
+$('sidepick').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || !S.sel) return; const t = S.sel; S.sel = null; humanPlay({ t, s: b.dataset.side }); });
+$('btnHint').onclick = () => { S.hints = !S.hints; $('btnHint').setAttribute('aria-pressed', String(S.hints)); S.hintKey = ''; if (S.hints && S.caught && S.M.game.status === 'play' && canAct(S.M.game.turn)) computeHints(); else render(); };
+$('btnScore').onclick = () => {
+  const M = S.M;
+  const avg = (p) => { const a = (M.dbl && M.dbl[p]) || []; return a.length ? (a.reduce((x, y) => x + y, 0) / a.length).toFixed(2).replace('.', ',') : '–'; };
+  const games = M.dbl ? M.dbl[0].length : 0;
+  $('dblLB').innerHTML = `<h3>Balak per kocokan</h3><p class="sub">${games} kocokan. Normalnya 1,75.</p>` + [0, 1, 2, 3].map((p) => `<div class="sbrow" style="--c:${COL[p]}"><b><i></i>${esc(nameOf(p))}</b><span></span><em>${avg(p)}</em></div>`).join('');
+  $('scoreLB').innerHTML = [0, 1, 2, 3].map((p) => `<div class="sbrow" style="--c:${COL[p]}"><b><i></i>${esc(nameOf(p))}</b><span>${paperTally(marksOf(M, p), 32)}</span><em>${linesOf(M, p)}</em></div>`).join('');
+  openPanel('scorePanel');
+};
+$('btnMenu').onclick = () => { $('quitS').textContent = S.mode === 'online' ? 'Kamu keluar dari room ini. Kursimu tetap tersimpan.' : 'Permainan bisa dilanjutkan dari menu.'; openPanel('quit'); };
+$('quitGo').onclick = () => { closePanels(); $('result').hidden = true; $('curtain').hidden = true; clearTimeout(S.botTimer); clearTimeout(S.pumpTimer); S.animating = false; leaveOnline(); S.mode = null; show('menu'); showResume(); };
+
+const meSeat = () => (S.mode === 'bot' ? 0 : S.mode === 'online' ? mySeatOnline() : -1);
+function deadHolder(G) { return zerosPlayed(G) >= 6 ? G.hands.findIndex((h) => h.some((t) => t[0] === 0 && t[1] === 0)) : -1; }
+function showResult() {
+  const M = S.M, G = M.game, key = M.seed + ':' + M.gameNo; if (G.status !== 'over' || S.resultShown === key || $('game').hidden) return;
+  S.resultShown = key;
+  const w = G.winner, s = G.siang, me = meSeat(), dh = G.reason === 'siang' ? deadHolder(G) : -1, lo = loserOf(G);
+  const verdict = $('resV'), kind = me < 0 ? '' : me === w ? 'win' : me === lo ? 'lose' : 'safe';
+  verdict.hidden = !kind; verdict.className = 'verdict ' + kind; verdict.textContent = kind === 'win' ? 'MENANG!' : kind === 'lose' ? 'KALAH' : 'AMAN';
+  $('resultPanel').style.setProperty('--c', kind === 'lose' ? 'var(--red)' : kind === 'safe' ? 'var(--am)' : 'var(--lm)');
+  $('resT').textContent = kind === 'win' ? '' : nameOf(w) + ' menang';
+  $('resS').textContent = G.reason === 'domino' ? 'Habis kartu.' : G.reason === 'balak5' ? 'Pegang 5 balak.' : `Siang ${s.n}${s.byBalak ? ' lewat balak' : ''} ${s.ok ? 'berhasil' : 'gagal'}.`;
+  const order = [0, 1, 2, 3].sort((a, b) => (a === w ? -1 : b === w ? 1 : a === lo ? 1 : b === lo ? -1 : G.leftover[a] - G.leftover[b]));
+  $('resLB').innerHTML = order.map((p, i) => {
+    const chips = [p === w ? '<span class="chip w">MENANG</span>' : p === lo ? '<span class="chip l">KALAH</span>' : ''];
+    if (s && s.p === p && !s.ok) chips.push('<span class="chip x">SIANG GAGAL</span>');
+    if (p === dh) chips.push('<span class="chip x">0-0 MATI +25</span>');
+    const who = esc(nameOf(p)) + (p === me && nameOf(p).toLowerCase() !== 'kamu' ? ' (kamu)' : '');
+    return `<div class="lbr ${p === w ? 'win' : p === lo ? 'lose' : ''}" style="--c:${COL[p]}"><span class="pos">${i + 1}</span><div><b>${who}</b>${chips.join('')}<div class="t">${G.hands[p].map((t) => `<svg width="38" height="19" viewBox="0 0 80 40">${tileSVG(0, 0, 40, false, t[0], t[1], { flat: true })}</svg>`).join('') || ''}</div></div><span class="v">skor ${G.leftover[p]}<br>${paperTally(marksOf(M, p), 20)}</span></div>`;
+  }).join('');
+  $('resNext').hidden = S.mode === 'online' && !NET.doc;
+  $('result').hidden = false;
+}
+$('resNext').onclick = () => { $('result').hidden = true; if (S.mode === 'online') { netNextGame(); return; } setM(nextGame(S.M)); };
+$('resMenu').onclick = () => { $('result').hidden = true; $('quitGo').click(); };
+
+// ---------- resume (local games survive reloads) ----------
+function saveHot() { if (S.mode === 'bot' || S.mode === 'hot') store.set('last', { mode: S.mode, M: S.M, hints: S.hints, viewer: S.viewer }); }
+function showResume() {
+  const last = store.get('last', null), el = $('resume');
+  if (last && last.M && last.M.game) { el.hidden = false; el.innerHTML = `<button class="ghost" id="btnResume">Lanjutkan game ${last.M.gameNo} (${last.mode === 'bot' ? 'lawan bot' : 'satu HP'})</button>`; $('btnResume').onclick = () => { startLocal(last.mode, last.M, last.hints); S.viewer = last.viewer; render(); }; }
+  else el.hidden = true;
+}
+
+// ================= online (shared db + room presence) =================
+const NET = { db: null, user: null, uid: null, ready: false, code: null, ref: null, unsub: null, doc: null, room: null, roomUnsub: null, present: new Set(), names: {}, writing: Promise.resolve(), botV: -1, timer: null };
+async function netConnect() {
+  if (NET.ready) return true;
+  if (!window.claude || !window.claude.use) return false;
+  try {
+    const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+    if (!db || !user) return false;
+    const uid = await user.id(); if (!uid) return false;
+    Object.assign(NET, { db, user, uid, ready: true });
+    return true;
+  } catch (e) { return false; }
+}
+function onlineMsg(html) { $('onlineBody').innerHTML = html; }
+async function onlineOpen() {
+  onlineMsg('<p class="sub">Menyambungkan…</p>');
+  const ok = await netConnect();
+  if (!ok) { onlineMsg(`<div class="msg">Mode online butuh kamu login di Claude dan membuka game ini dari link artifact-nya. Temanmu juga perlu akun Claude dan akses ke artifact ini (minimal Contributor/Editor dari menu Share), supaya bisa ikut menulis langkah.</div><p class="sub">Sementara itu, main lewat Satu HP atau Lawan Bot.</p><div class="row"><button class="ghost" data-close>Tutup</button></div>`); return; }
+  onlineMsg(`
+    <div class="row" style="margin-top:4px"><button class="go" id="netCreate"><span>BUAT ROOM</span></button></div>
+    <div class="field"><label for="netCode">Kode room</label><input type="text" id="netCode" maxlength="4" autocomplete="off" style="text-transform:uppercase;letter-spacing:.2em"></div>
+    <div class="row"><button class="ghost" data-close>Batal</button><button class="ghost" id="netJoin" style="flex:1;border-color:var(--mg)">Gabung</button></div><p class="sub" id="netErr"></p>`);
+  $('netCreate').onclick = netCreate;
+  $('netJoin').onclick = () => netJoin(($('netCode').value || '').trim().toUpperCase());
+}
+const CODECH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function netWrite(body) { NET.writing = NET.writing.then(() => NET.ref.set(body)).catch((e) => { if (e && e.code === 'invalid_argument') toastErr('Kamu belum punya akses tulis di artifact ini. Minta pemiliknya memberi akses Contributor/Editor.'); else toastErr('Gagal mengirim. Coba lagi.'); }); return NET.writing; }
+function toastErr(t) { const el = $('netErr'); if (el && !$('setupOnline').hidden) el.textContent = t; else banner('ERROR', t, '#ff3b5c'); }
+async function netCreate() {
+  let code = ''; for (let k = 0; k < 4; k++) code += CODECH[Math.floor(Math.random() * CODECH.length)];
+  NET.ref = NET.db.doc('tables/' + code);
+  const body = { v: 1, status: 'lobby', host: NET.uid, seats: [{ kind: 'human', uid: NET.uid }, null, null, null], M: null };
+  try { await NET.ref.set(body); } catch (e) { toastErr('Tidak bisa membuat room. Pastikan kamu punya akses tulis (Contributor/Editor).'); return; }
+  netEnter(code);
+}
+async function netJoin(code) {
+  if (!/^[A-Z0-9]{4}$/.test(code)) { toastErr('Kode room 4 huruf.'); return; }
+  NET.ref = NET.db.doc('tables/' + code);
+  try {
+    const lease = await NET.ref.acquire({ holder: NET.uid, ttlMs: 4000 });
+    const snap = await NET.ref.get();
+    if (!snap.exists) { toastErr('Room tidak ditemukan.'); return; }
+    const d = clone(snap.data());
+    if (!d.seats.some((s) => s && s.kind === 'human' && s.uid === NET.uid)) {
+      if (d.status !== 'lobby') {
+        // game running: take over a bot seat
+        const k = d.seats.findIndex((s) => !s || s.kind === 'bot');
+        if (k < 0 || !lease.acquired) { toastErr('Room penuh.'); return; }
+        d.seats[k] = { kind: 'human', uid: NET.uid }; d.M.players[k] = { kind: 'human', uid: NET.uid };
+      } else {
+        const k = d.seats.findIndex((s) => !s || s.kind === 'bot');
+        if (k < 0 || !lease.acquired) { toastErr(lease.acquired ? 'Room penuh.' : 'Ada yang sedang masuk, coba lagi.'); return; }
+        d.seats[k] = { kind: 'human', uid: NET.uid };
+      }
+      d.v++; await NET.ref.set(d);
+    }
+  } catch (e) { toastErr('Tidak bisa bergabung. Pastikan kamu punya akses tulis.'); return; }
+  netEnter(code);
+}
+async function netEnter(code) {
+  NET.code = code; NET.botV = -1;
+  if (NET.unsub) NET.unsub();
+  const loadTimer = setTimeout(() => toastErr('Data room belum bisa dijangkau. Tunggu sebentar.'), 10000);
+  NET.unsub = NET.ref.onSnapshot((snap) => { clearTimeout(loadTimer); if (!snap.exists) return; NET.doc = snap.data(); netOnDoc(); }, () => { clearTimeout(loadTimer); toastErr('Koneksi room terputus. Buka ulang dari menu.'); });
+  try {
+    const room = await window.claude.use('room');
+    if (room) { NET.room = await room.join('t-' + code.toLowerCase()); NET.room.presence({ uid: NET.uid }); NET.roomUnsub = NET.room.onPeers((ch) => { NET.present = new Set(ch.peers.map((p) => p.by || (p.presence && p.presence.uid)).filter(Boolean)); netMaybeBot(); }); }
+  } catch (e) { NET.room = null; }
+}
+function leaveOnline() {
+  if (NET.unsub) NET.unsub(); if (NET.roomUnsub) NET.roomUnsub(); if (NET.room && NET.room.leave) NET.room.leave().catch(() => {});
+  Object.assign(NET, { unsub: null, roomUnsub: null, room: null, doc: null, code: null, ref: null, present: new Set() });
+}
+async function resolveNames(uids) {
+  const need = uids.filter((u) => u && !(u in NET.names)); if (!need.length || !NET.user) return;
+  try { const ps = await NET.user.profiles(need); need.forEach((u) => { NET.names[u] = (ps[u] && ps[u].name) || 'Pemain'; }); if (S.mode === 'online') render(); else netLobby(); } catch (e) {}
+}
+function netOnDoc() {
+  const d = NET.doc; resolveNames(d.seats.filter((s) => s && s.kind === 'human').map((s) => s.uid));
+  if (d.status === 'lobby') { netLobby(); return; }
+  $('setupOnline').hidden = true;
+  const first = S.mode !== 'online';
+  S.mode = 'online'; S.M = d.M; S.viewer = Math.max(0, mySeatOnline()); S.sel = null;
+  if (first) { S.hints = false; $('btnHint').setAttribute('aria-pressed', 'false'); S.lastLen = -1; S.lastGame = -1; S.shownGame = d.M.gameNo; S.shown = d.M.game.history.length; show('game'); }
+  if ($('result').hidden === false && S.M.game.status === 'play') $('result').hidden = true;
+  if (!S.animating) pump();
+}
+function netLobby() {
+  const d = NET.doc; if (!d || d.status !== 'lobby') return;
+  if ($('setupOnline').hidden) openPanel('setupOnline');
+  const host = d.host === NET.uid;
+  onlineMsg(`<p class="sub">Kode room</p><div class="code">${esc(NET.code)}</div>
+    ${d.seats.map((s, i) => `<div class="seatrow" style="--c:${COL[i]}"><i></i><b>${s && s.kind === 'human' ? esc(NET.names[s.uid] || 'Pemain') + (s.uid === NET.uid ? ' (kamu)' : '') : s ? 'Bot ' + LV[s.level] : 'Kosong'}</b>${host && (!s || s.kind === 'bot') ? `<select data-seat="${i}" aria-label="Isi kursi ${i + 1}">${['', 'santai', 'jago', 'dewa'].map((k) => `<option value="${k}"${(s ? s.level : '') === k ? ' selected' : ''}>${k ? 'Bot ' + LV[k] : 'Tunggu teman'}</option>`).join('')}</select>` : '<span></span>'}</div>`).join('')}
+    <p class="sub">${host ? 'Kursi kosong diisi bot.' : 'Menunggu host…'}</p>
+    <div class="row"><button class="ghost" id="netLeave">Keluar</button>${host ? '<button class="go" id="netStart"><span>MULAI</span></button>' : ''}</div><p class="sub" id="netErr"></p>`);
+  document.querySelectorAll('[data-seat]').forEach((sel) => { sel.onchange = () => { const nd = clone(NET.doc); nd.seats[+sel.dataset.seat] = sel.value ? { kind: 'bot', level: sel.value } : null; nd.v++; netWrite(nd); }; });
+  $('netLeave').onclick = () => { leaveOnline(); $('setupOnline').hidden = true; };
+  if (host) $('netStart').onclick = () => {
+    const nd = clone(NET.doc), seats = nd.seats.map((s) => s || { kind: 'bot', level: 'jago' });
+    const players = seats.map((s, i) => (s.kind === 'human' ? { kind: 'human', uid: s.uid } : { kind: 'bot', level: s.level, name: BOTN[i ? i - 1 : 3] }));
+    Object.assign(nd, { seats, status: 'play', M: newMatch(players, Math.floor(Math.random() * 2 ** 31)), v: nd.v + 1 });
+    netWrite(nd);
+  };
+}
+function netPushMove(M2) { const nd = clone(NET.doc); nd.M = M2; nd.v++; S.M = M2; pump(); netWrite(nd); }
+function netRunner() {
+  const d = NET.doc; if (!d) return false;
+  const humans = d.M.players.map((p, i) => ({ p, i })).filter((x) => x.p.kind === 'human');
+  const here = (uid) => uid === NET.uid || NET.present.has(uid) || (!NET.room && uid === d.host);
+  const first = humans.find((x) => here(x.p.uid));
+  return first && first.p.uid === NET.uid;
+}
+function netMaybeBot() {
+  const d = NET.doc; if (!d || d.status !== 'play' || S.mode !== 'online') return;
+  const G = d.M.game; if (G.status !== 'play' || d.M.players[G.turn].kind !== 'bot' || !netRunner() || NET.botV === d.v) return;
+  NET.botV = d.v; const v = d.v;
+  clearTimeout(NET.timer);
+  NET.timer = setTimeout(() => { if (!NET.doc || NET.doc.v !== v) return; const M = NET.doc.M; const nd = clone(NET.doc); nd.M = applyMove(M, botMove(M)); nd.v++; netWrite(nd); }, 850);
+}
+function netNextGame() { const d = NET.doc; if (!d || d.M.game.status !== 'over') return; const nd = clone(d); nd.M = nextGame(d.M); nd.v++; netWrite(nd); }
+
+// ================= menu scene =================
+function drawSky() {
+  const svg = $('sky'), W = 1200, H = 420, r = rng(7); let s = '';
+  s += `<defs><linearGradient id="hz" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ff2bd6" stop-opacity=".0"/><stop offset="1" stop-color="#ff2bd6" stop-opacity=".35"/></linearGradient></defs><rect x="0" y="120" width="${W}" height="${H - 120}" fill="url(#hz)"/>`;
+  let x = -10;
+  while (x < W) { const w = 40 + r() * 70, h = 90 + r() * 230, y = H - h; s += `<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="${w.toFixed(0)}" height="${h.toFixed(0)}" fill="#0b0918" stroke="#1d1836"/>`;
+    for (let wy = y + 12; wy < H - 14; wy += 16) for (let wx = x + 8; wx < x + w - 10; wx += 13) if (r() < .32) s += `<rect x="${wx.toFixed(0)}" y="${wy.toFixed(0)}" width="5" height="7" fill="${r() < .5 ? '#19f0ff' : '#ffb800'}" opacity="${(.25 + r() * .5).toFixed(2)}"/>`;
+    x += w + 4; }
+  s += `<rect x="0" y="${H - 3}" width="${W}" height="3" fill="#ff2bd6"/><rect x="0" y="${H - 3}" width="${W}" height="3" fill="#ff2bd6" opacity=".6" filter="blur(4px)"/>`;
+  [[180, 250, -18, 6, 6], [980, 230, 14, 5, 3], [600, 300, -6, 0, 0]].forEach(([cx, cy, rot, a, b], i) => { s += `<g transform="translate(${cx} ${cy}) rotate(${rot}) scale(1.4)" opacity=".95">${tileSVG(-40, -20, 40, false, a, b, { glow: COL[i] })}</g>`; });
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('preserveAspectRatio', 'xMidYMax slice'); svg.innerHTML = s;
+}
+drawSky();
+showResume();
+if (!window.claude || !window.claude.use) $('btnOnline').hidden = true;
+const ro = new ResizeObserver(() => { if (S.M && !$('game').hidden) render(); }); ro.observe($('board'));
+
+// layout audit: a match with long names, many lines and cards already on the table
+window.__gapleDemo = (lines = [13, 18, 9, 11]) => {
+  const names = ['Bulus Rawa', 'Si Nitro', 'Si Drift', 'Si Turbo'];
+  let M = newMatch(names.map((n, i) => (i ? { kind: 'bot', level: 'santai', name: n } : { kind: 'human', name: n })), 77);
+  M.lines = lines.slice(); M.running = [true, true, false, true];
+  M.marks = lines.map((n, q) => Array.from({ length: n }, (_, k) => ((k * 7 + q) % 3 ? 'k' : 'r')));
+  for (let k = 0; k < 14 && M.game.status === 'play'; k++) { if (M.game.turn === 0 && k > 8) break; M = applyMove(M, botMove(M)); }
+  startLocal('bot', M, false);
+};
+// leak test: for many positions, deal the other players' hidden cards differently and check the bot picks the same move
+window.__gapleLeakTest = (n = 150) => {
+  let positions = 0, changed = 0;
+  for (let s = 0; s < n; s++) {
+    let M = newMatch([0, 1, 2, 3].map(() => ({ kind: 'bot', level: 'santai' })), 500 + s);
+    for (let step = 0; step < 40 && M.game.status === 'play'; step++) {
+      const p = M.game.turn;
+      if (legal(M.game, p).length > 1 && M.game.ends) {
+        for (const level of ['santai', 'jago', 'dewa']) {
+          const A = clone(M); A.players[p].level = level;
+          const B = clone(A), hidden = [];
+          B.game.hands.forEach((h, q) => { if (q !== p) hidden.push(...h); });
+          const mixed = shuffle(hidden, rng(9 + s * 31 + step)); let k = 0;
+          B.game.hands = B.game.hands.map((h, q) => (q === p ? h : h.map(() => mixed[k++])));
+          const a = botMove(A), b = botMove(B); positions++;
+          if (!(same(a.t, b.t) && a.s === b.s)) changed++;
+        }
+      }
+      M = applyMove(M, botMove(M));
+    }
+  }
+  return { positions, changed };
+};
+// self-test hook for development: plays bot-only games and checks the rules hold
+window.__gapleSelfTest = (n = 200) => {
+  let bad = 0, games = 0, siang = 0, dead = 0, b5 = 0, byBalak = 0, byBalakFail = 0;
+  for (let s = 0; s < n; s++) {
+    let M = newMatch([0, 1, 2, 3].map((i) => ({ kind: 'bot', level: i % 2 ? 'jago' : 'santai' })), 1000 + s);
+    for (let g = 0; g < 6; g++) {
+      let steps = 0; while (M.game.status === 'play' && steps++ < 60) M = applyMove(M, botMove(M));
+      const G = M.game; games++;
+      if (G.status !== 'over') bad++;
+      if (G.reason === 'balak5') b5++;
+      const plays = playsOf(G);
+      if (plays.length + G.hands.reduce((a, h) => a + h.length, 0) !== 28) bad++;
+      if (G.open.type === 'zero' && plays.length && !(plays[0].t[0] === 0 && plays[0].t[1] === 0)) bad++;
+      if (G.open.type === 'double' && plays.length && !(plays[0].t[0] === G.open.n && plays[0].t[1] === G.open.n)) bad++;
+      if (G.reason === 'siang') { siang++; if (G.ends[0] !== G.ends[1]) bad++; if (G.hands.some((h) => h.some((t) => has(t, G.ends[0])))) bad++; if (zerosPlayed(G) >= 6 && G.hands.some((h) => h.some((t) => t[0] === 0 && t[1] === 0))) dead++; }
+      if (G.reason === 'domino' && G.hands[G.winner].length) bad++;
+      if (M.running[G.winner]) bad++;
+      for (let q = 0; q < 4; q++) if (M.marks[q].length !== M.lines[q]) bad++;            // every line has a colour
+      if (G.linesAdded.filter((q) => M.marks[q][M.marks[q].length - 1] === 'r').length !== 1) bad++; // exactly one red line per game: the loser
+      if (G.reason === 'siang' && G.history.slice(-1)[0].x) bad++;
+      if (G.siang && G.siang.byBalak) { byBalak++; if (!G.siang.ok) byBalakFail++; const last = G.history.slice(-1)[0]; if (!(last.auto && last.p === G.siang.p && last.t[0] === G.siang.n && last.t[1] === G.siang.n)) bad++; }                 // a siang ends on a play, not on passes
+      if (G.reason === 'siang' && !G.siang.ok && loserOf(G) !== G.siang.p) bad++;                       // a winner always stops
+      if (G.linesAdded.includes(G.winner)) bad++;            // and never gets a line that game
+      if (!G.linesAdded.includes(loserOf(G))) bad++;         // the loser always gets one
+      if (M.lines.reduce((a, x) => a + x, 0) !== (M.__lt = (M.__lt || 0) + G.linesAdded.length)) bad++;
+      M = nextGame(M);
+    }
+  }
+  return { games, bad, siang, dead, b5, byBalak, byBalakFail };
+};
+}
+</script>
+
+</body>
+</html>
