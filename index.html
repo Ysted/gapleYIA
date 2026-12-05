@@ -278,6 +278,65 @@ input[type=text],select{font-size:19px;min-height:54px}
   .sheet .tg{height:22px;width:auto}
 }
 @media(max-height:720px) and (max-width:899px){#game{grid-template-rows:auto auto auto minmax(170px,1fr) auto}}
+
+/* ---------- collision fixes ---------- */
+#game{grid-template-rows:auto auto minmax(210px,1fr) auto;grid-template-areas:"hud hud hud" "o1 o2 o3" "board board board" "me me me"}
+.opp .tag,.tagrow .tag{position:static;display:inline-block;margin:0;top:auto;right:auto}
+.tagrow{margin-top:6px;min-height:20px;display:flex}
+.tag.pop{transform-origin:left center}
+.opp .nm{padding-right:0}
+.left{margin:4px 0 0;gap:6px;align-items:baseline}
+.left b{font:400 40px/1 'Racing Sans One',sans-serif;font-style:italic;color:var(--c);text-shadow:none}
+.left small{color:var(--soft);font-size:16px;max-width:none}
+.left.low b{color:var(--red);text-shadow:none}
+.mycnt b{text-shadow:none;font-size:32px;color:var(--c)}
+.meinfo .st{position:static;margin-left:auto;flex:none}
+.board{padding-top:66px}
+.endpill{top:14px}
+#banner{top:8px;right:10px;max-width:calc(100% - 150px);flex-direction:column;align-items:flex-end;gap:2px;flex-wrap:nowrap;padding:2px 14px 4px}
+#banner b,#banner small{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#banner b{font-size:clamp(24px,6.6vw,34px)}
+.scoresheet{transform:none;margin:6px 0 4px;grid-template-columns:16px minmax(0,7.5em) minmax(0,1fr);font-size:21px;border-radius:3px}
+.scoresheet .r>*{min-height:46px}
+.scoresheet .r .nm{line-height:46px}
+@media(min-width:900px){#game{grid-template-rows:auto auto minmax(300px,1fr) auto;grid-template-areas:"hud hud hud" ". o2 ." "o1 board o3" "me me me"}.o2{width:300px}}
+@media(max-height:720px) and (max-width:899px){#game{grid-template-rows:auto auto minmax(170px,1fr) auto}.left b{font-size:32px}}
+
+/* ---------- collision fixes, round 2 ---------- */
+.opp .nm span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meinfo>span{flex:none}
+.meinfo b{flex:1 1 auto}
+@keyframes stamp{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.1);opacity:1}100%{transform:none;opacity:1}}
+.tag.pop{font-size:17px;padding:2px 10px}
+@keyframes ban{0%{opacity:0;transform:skewX(-10deg) scale(.92)}12%{opacity:1;transform:skewX(-10deg)}82%{opacity:1;transform:skewX(-10deg)}100%{opacity:0;transform:skewX(-10deg)}}
+.hand{padding-top:36px}
+.tb.ok:hover{transform:none}
+.tb.sel{transform:translateY(-6px)}
+@media(max-height:720px) and (max-width:899px){.hand{padding-top:30px}}
+
+.tagrow,.opp .played{height:30px;min-height:30px;margin-top:6px;align-items:center}
+.opp .played svg{width:36px;height:18px}
+
+/* ---------- rows always as tall as their content; the table takes what is left ---------- */
+#game{grid-template-rows:min-content min-content minmax(200px,1fr) min-content}
+@media(min-width:900px){#game{grid-template-rows:min-content min-content minmax(min(300px,38vh),1fr) min-content}}
+@media(max-height:720px) and (max-width:899px){#game{grid-template-rows:min-content min-content minmax(160px,1fr) min-content}}
+.opp{min-height:0}
+
+.tb .pct{top:-28px}
+@media(max-height:720px) and (max-width:899px){.hand{padding-top:36px}}
+
+/* ---------- simpler ---------- */
+.opp .nm i{display:none}
+.opp .nm{gap:0}
+
+/* ---------- numbers without boxes; laptop fits one screen ---------- */
+.left b,.left.low b,.mycnt b{animation:none;box-shadow:none;background:none}
+.left.low b{animation:blinkc 1s ease-in-out infinite}
+@keyframes blinkc{50%{opacity:.45}}
+@media(min-width:900px){:root{--tw:clamp(54px,9.2vh,76px)}.me{padding-bottom:6px}.hand{padding-top:34px;padding-bottom:4px}}
+@media(prefers-reduced-motion:reduce){.left.low b{animation:none}}
+@media(min-width:900px){#game{grid-template-rows:min-content min-content minmax(min(300px,33vh),1fr) min-content}}
 </style>
 </head>
 <body>
@@ -305,7 +364,6 @@ input[type=text],select{font-size:19px;min-height:54px}
     <button class="ib" id="btnHint" aria-pressed="false" title="Bisikan Dewa: peluang menang tiap kartu">Dewa</button>
     <button class="ib" id="btnScore">Skor</button>
   </div>
-  <div class="sheet" id="sheet" aria-label="Papan skor"></div>
   <div class="opp o1" id="o1"></div>
   <div class="opp o2" id="o2"></div>
   <div class="opp o3" id="o3"></div>
@@ -362,9 +420,8 @@ input[type=text],select{font-size:19px;min-height:54px}
 </div></div>
 
 <div class="overlay" id="scorePanel" hidden><div class="panel" style="--c:var(--am)">
-  <h2>Papan Skor</h2><p class="sub">Merah: kalah. Hitam: garis berjalan.</p>
-  <div class="lb" id="scoreLB"></div>
-  <div class="lb" id="dblLB"></div>
+  <h2>Papan Skor</h2>
+  <div class="sheet scoresheet" id="scoreLB"></div>
   <div class="row"><button class="go" data-close><span>OKE</span></button></div>
 </div></div>
 
@@ -786,7 +843,7 @@ const tallyTag = (M, p) => `<span class="tl" title="${linesOf(M, p)} garis${runn
 function leftBox(G, p, over) {
   const n = G.hands[p].length;
   if (over) return `<div class="left"><small>skor</small><b>${G.leftover[p]}</b></div>`;
-  return `<div class="left${n <= 2 ? ' low' : ''}"><b>${n}</b><span class="backs">${G.hands[p].map(() => '<span></span>').join('')}</span></div>`;
+  return `<div class="left${n <= 2 ? ' low' : ''}"><b>${n}</b><small>kartu</small></div>`;
 }
 function loserOf(G) {
   if (G.reason === 'balak5') return G.shuffler;
@@ -801,7 +858,6 @@ function renderSheet(M, caught) {
 }
 function render() {
   const M = S.M; if (!M) return; const VW = viewOf(M), G = VW.G, V = S.viewer; S.caught = VW.caught;
-  renderSheet(M, VW.caught);
   const over = G.status === 'over', loser = over ? loserOf(G) : -1, active = over ? -1 : G.turn;
   $('hudTitle').innerHTML = over ? 'Game selesai' : `Giliran <span style="color:${COL[active]}">${esc(active === meSeat() && canAct(active) ? 'kamu' : nameOf(active))}</span>`;
   $('hudSub').textContent = `Game ${M.gameNo}`;
@@ -820,7 +876,7 @@ function render() {
       else if (me >= 0) banner('AMAN', `${nameOf(G.winner)} menang · ${nameOf(loser)} kalah`, '#ffb800');
       else banner(nameOf(G.winner) + ' MENANG', `${nameOf(loser)} kalah`, '#b6ff2e');
     }
-    else if (newest && newest.x) banner(newest.p === meSeat() && canAct(newest.p) ? 'KAMU PAS' : nameOf(newest.p) + ' PAS', `tidak punya ${newest.e[0]} atau ${newest.e[1]}`, COL[newest.p]);
+    else if (newest && newest.x) banner(newest.p === meSeat() && canAct(newest.p) ? 'KAMU PAS' : nameOf(newest.p) + ' PAS', (newest.e[0] === newest.e[1] ? `tidak ada kartu ${newest.e[0]}` : `tidak ada kartu ${newest.e[0]} atau ${newest.e[1]}`), COL[newest.p]);
     else if (dead) banner('0-0 MATI', 'balak kosong tidak bisa turun lagi', '#ff3b5c');
     else if (lastPlay && lastPlay.e[0] === lastPlay.e[1] && playsOf(G).length > 1) banner('SIANG ' + lastPlay.e[0], nameOf(lastPlay.p), COL[lastPlay.p]);
   }
@@ -841,9 +897,9 @@ function render() {
     const tag = over ? (G.winner === p ? '<span class="tag win">MENANG</span>' : loser === p ? '<span class="tag lose">KALAH</span>' : '')
       : isTurn ? (pl.kind === 'bot' && S.caught ? '<span class="tag now">mikir…</span>' : '<span class="tag now">GILIRAN</span>')
       : passed.has(p) ? `<span class="tag${popped ? ' pop' : ''}">PAS</span>` : '';
-    el.innerHTML = `${tag}<div class="nm"><i></i><span>${esc(nameOf(p))}</span></div>
+    el.innerHTML = `<div class="nm"><i></i><span>${esc(nameOf(p))}</span></div>
       ${leftBox(G, p, over)}
-      ${playedRow(G, p)}`;
+      ${tag ? `<div class="tagrow">${tag}</div>` : playedRow(G, p)}`;
   });
   // board
   const svg = $('bsvg'), u = 40, ch = chainOf(G);
@@ -867,8 +923,8 @@ function render() {
   $('me').classList.toggle('myturn', active === meP && canAct(meP));
   const zp = zerosPlayed(G), mv = myTurn ? legal(G, meP) : [];
   const stCls = over ? (G.winner === meP ? ' win' : loser === meP ? ' lose' : ' safe') : active === meP && canAct(meP) ? ' now' : '';
-  const status = over ? (G.winner === meP ? 'MENANG' : loser === meP ? 'KALAH' : 'AMAN') : active === meP && canAct(meP) ? (S.caught ? 'GILIRANMU' : 'Giliranmu…') : passed.has(meP) ? 'Kamu pas' : `Menunggu ${nameOf(active)}`;
-  $('meinfo').innerHTML = `<b>${esc(nameOf(meP))}</b><span class="mycnt"><b>${G.hands[meP].length}</b>kartu</span><span>skor ${over ? G.leftover[meP] : pipsOf(G.hands[meP], zp)}</span><span class="st${stCls}">${status}</span>`;
+  const status = over ? (G.winner === meP ? 'MENANG' : loser === meP ? 'KALAH' : 'AMAN') : active === meP && canAct(meP) ? (S.caught ? 'GILIRANMU' : 'Giliranmu…') : passed.has(meP) ? 'PAS' : '';
+  $('meinfo').innerHTML = `${S.mode === 'hot' ? `<b>${esc(nameOf(meP))}</b>` : ''}<span class="mycnt"><b>${G.hands[meP].length}</b>kartu</span><span>skor ${over ? G.leftover[meP] : pipsOf(G.hands[meP], zp)}</span>${status ? `<span class="st${stCls}">${status}</span>` : ''}`;
   $('mine').innerHTML = G.history.filter((h) => !h.x && h.p === meP).reverse().map((h) => miniCard(h.t, COL[meP])).join('');
   const hv = S.hintVals && S.hintVals.key === M.gameNo + ':' + G.history.length ? S.hintVals : null;
   const bestPer = (t) => { if (!hv) return null; let b = null; hv.mv.forEach((m, i) => { if (same(m.t, t) && hv.v[i] != null && (b == null || hv.v[i] > b)) b = hv.v[i]; }); return b; };
@@ -910,10 +966,7 @@ $('sidepick').addEventListener('click', (e) => { const b = e.target.closest('but
 $('btnHint').onclick = () => { S.hints = !S.hints; $('btnHint').setAttribute('aria-pressed', String(S.hints)); S.hintKey = ''; if (S.hints && S.caught && S.M.game.status === 'play' && canAct(S.M.game.turn)) computeHints(); else render(); };
 $('btnScore').onclick = () => {
   const M = S.M;
-  const avg = (p) => { const a = (M.dbl && M.dbl[p]) || []; return a.length ? (a.reduce((x, y) => x + y, 0) / a.length).toFixed(2).replace('.', ',') : '–'; };
-  const games = M.dbl ? M.dbl[0].length : 0;
-  $('dblLB').innerHTML = `<h3>Balak per kocokan</h3><p class="sub">${games} kocokan. Normalnya 1,75.</p>` + [0, 1, 2, 3].map((p) => `<div class="sbrow" style="--c:${COL[p]}"><b><i></i>${esc(nameOf(p))}</b><span></span><em>${avg(p)}</em></div>`).join('');
-  $('scoreLB').innerHTML = [0, 1, 2, 3].map((p) => `<div class="sbrow" style="--c:${COL[p]}"><b><i></i>${esc(nameOf(p))}</b><span>${paperTally(marksOf(M, p), 32)}</span><em>${linesOf(M, p)}</em></div>`).join('');
+  $('scoreLB').innerHTML = [0, 1, 2, 3].map((p) => `<div class="r" style="--c:${COL[p]}"><span class="dot"><i></i></span><span class="nm">${esc(nameOf(p))}</span><span class="tcell">${tallyMarks(marksOf(M, p), 30)}</span></div>`).join('');
   openPanel('scorePanel');
 };
 $('btnMenu').onclick = () => { $('quitS').textContent = S.mode === 'online' ? 'Kamu keluar dari room ini. Kursimu tetap tersimpan.' : 'Permainan bisa dilanjutkan dari menu.'; openPanel('quit'); };
@@ -936,7 +989,7 @@ function showResult() {
     if (s && s.p === p && !s.ok) chips.push('<span class="chip x">SIANG GAGAL</span>');
     if (p === dh) chips.push('<span class="chip x">0-0 MATI +25</span>');
     const who = esc(nameOf(p)) + (p === me && nameOf(p).toLowerCase() !== 'kamu' ? ' (kamu)' : '');
-    return `<div class="lbr ${p === w ? 'win' : p === lo ? 'lose' : ''}" style="--c:${COL[p]}"><span class="pos">${i + 1}</span><div><b>${who}</b>${chips.join('')}<div class="t">${G.hands[p].map((t) => `<svg width="38" height="19" viewBox="0 0 80 40">${tileSVG(0, 0, 40, false, t[0], t[1], { flat: true })}</svg>`).join('') || ''}</div></div><span class="v">skor ${G.leftover[p]}<br>${paperTally(marksOf(M, p), 20)}</span></div>`;
+    return `<div class="lbr ${p === w ? 'win' : p === lo ? 'lose' : ''}" style="--c:${COL[p]}"><span class="pos">${i + 1}</span><div><b>${who}</b>${chips.join('')}<div class="t">${G.hands[p].map((t) => `<svg width="38" height="19" viewBox="0 0 80 40">${tileSVG(0, 0, 40, false, t[0], t[1], { flat: true })}</svg>`).join('') || ''}</div></div><span class="v">skor ${G.leftover[p]}</span></div>`;
   }).join('');
   $('resNext').hidden = S.mode === 'online' && !NET.doc;
   $('result').hidden = false;
