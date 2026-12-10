@@ -408,7 +408,7 @@ input[type=text],select{font-size:19px;min-height:54px}
     <li>Habis kartu duluan menang. Yang kalah adalah pemain dengan skor terbanyak.</li>
     <li>Gaple mati selalu siang (kedua ujung sama), dan langsung dihitung begitu angkanya habis. Kalau kartu angka itu tinggal balaknya, pemegang balak itulah yang siang. Pembuat siang menang kalau skornya (jumlah titik di tangan) paling kecil, seri tetap menang. Kalau tidak, dia kalah, skor terkecil yang menang, dan game berikutnya wajib dibuka balak angka siang oleh pemegangnya.</li>
     <li>5 balak atau lebih di tangan: langsung menang. Skor terbanyak yang mengocok.</li>
-    <li>Balak kosong mati: 0-0 belum turun padahal 0-1 sampai 0-6 sudah turun. Dihitung skor 25 saat gaple mati.</li>
+    <li>Balak kosong mati: 0-0 belum turun, 0-1 sampai 0-6 sudah turun, dan tidak ada ujung 0. Dihitung skor 25. Saat siang 0, pemegang 0-0 yang siang, jadi 0-0 tidak mati.</li>
   </ol>
   <div class="row"><button class="go" data-close><span>SIAP</span></button></div>
 </div></div>
@@ -456,7 +456,10 @@ const same = (a, b) => a[0] === b[0] && a[1] === b[1];
 const shuffle = (a, r) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const playsOf = (G) => G.history.filter((h) => !h.x);
 const zerosPlayed = (G) => playsOf(G).filter((h) => h.t[0] === 0 && h.t[1] !== 0).length;
-const pipsOf = (h, zp) => h.reduce((a, t) => a + (t[0] === 0 && t[1] === 0 && zp >= 6 ? DEAD00 : t[0] + t[1]), 0);
+// Balak kosong is dead only when 0-1..0-6 are all on the table AND no end shows 0: then 0-0 can never be played.
+// While an end shows 0 (e.g. siang 0), the 0-0 holder can still play it, so it is not dead.
+const zeroDead = (G) => zerosPlayed(G) >= 6 && !playsOf(G).some((h) => h.t[0] === 0 && h.t[1] === 0) && !(G.ends && (G.ends[0] === 0 || G.ends[1] === 0));
+const pipsOf = (h, dead) => h.reduce((a, t) => a + (t[0] === 0 && t[1] === 0 && dead ? DEAD00 : t[0] + t[1]), 0);
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
 function newMatch(players, seed) { const M = { players, score: [0, 0, 0, 0], gameNo: 1, open: { type: 'zero' }, seed: seed >>> 0, game: null }; M.game = startGame(M); return M; }
@@ -529,8 +532,8 @@ function applyMove(M0, mv) {
   return M;
 }
 function finish(M, w, reason) {
-  const G = M.game, zp = zerosPlayed(G);
-  Object.assign(G, { status: 'over', winner: w, reason, leftover: G.hands.map((h) => pipsOf(h, zp)), nextOpen: { type: 'free', leader: w } });
+  const G = M.game, zd = zeroDead(G);
+  Object.assign(G, { status: 'over', winner: w, reason, leftover: G.hands.map((h) => pipsOf(h, zd)), nextOpen: { type: 'free', leader: w } });
   M.score[w]++; addLines(M);
 }
 // Garis skor: the game's loser (highest skor) starts "running"; every running player who did not win
@@ -546,7 +549,7 @@ function addLines(M, G = M.game) {
   M.running[w] = false;
 }
 function resolveLock(M, byBalak = false) {
-  const G = M.game, zp = zerosPlayed(G), sums = G.hands.map((h) => pipsOf(h, zp)), mn = Math.min(...sums), c = G.last, n = G.ends[0];
+  const G = M.game, zd = zeroDead(G), sums = G.hands.map((h) => pipsOf(h, zd)), mn = Math.min(...sums), c = G.last, n = G.ends[0];
   let w;
   if (sums[c] === mn) w = c;
   else { let b = null; for (let k = 1; k <= 4; k++) { const p = (c + k) % 4; if (!b || sums[p] < b.s || (sums[p] === b.s && G.hands[p].length < b.c)) b = { p, s: sums[p], c: G.hands[p].length }; } w = b.p; }
@@ -598,8 +601,9 @@ function rollout(hands, ends, pc, voids, turn, last, rnd) {
     if (!hands[turn].length) return turn;
     turn = (turn + 1) % 4;
   }
-  const zp = pc[0] - (hands.some((h) => h.some((t) => t[0] === 0 && t[1] === 0)) ? 0 : 1);
-  const sums = hands.map((h) => pipsOf(h, zp)), mn = Math.min(...sums);
+  const has00 = hands.some((h) => h.some((t) => t[0] === 0 && t[1] === 0));
+  const zd = has00 && pc[0] >= 6 && ends[0] !== 0 && ends[1] !== 0;
+  const sums = hands.map((h) => pipsOf(h, zd)), mn = Math.min(...sums);
   if (sums[last] === mn) return last;
   let b = null; for (let k = 1; k <= 4; k++) { const p = (last + k) % 4; if (!b || sums[p] < b.s || (sums[p] === b.s && hands[p].length < b.c)) b = { p, s: sums[p], c: hands[p].length }; }
   return b.p;
@@ -866,8 +870,8 @@ function render() {
   const newGame = S.lastGame !== M.gameNo;
   if (!newGame && G.history.length > S.lastLen && S.lastLen >= 0) {
     const fresh = G.history.slice(S.lastLen), lastPlay = [...fresh].reverse().find((h) => !h.x);
-    const zpNow = zerosPlayed(G), zpBefore = zpNow - fresh.filter((h) => !h.x && h.t[0] === 0 && h.t[1] !== 0).length;
-    const dead = zpNow >= 6 && zpBefore < 6 && !playsOf(G).some((h) => h.t[0] === 0 && h.t[1] === 0);
+    const dead = zeroDead(G) && S.deadSeen !== M.seed + ':' + M.gameNo;
+    if (dead) S.deadSeen = M.seed + ':' + M.gameNo;
     const newest = G.history[G.history.length - 1];
     if (over) {
       const me = meSeat(), how = G.reason === 'siang' ? `gaple mati · siang ${G.siang.n}` : 'habis kartu';
@@ -878,7 +882,12 @@ function render() {
     }
     else if (newest && newest.x) banner(newest.p === meSeat() && canAct(newest.p) ? 'KAMU PAS' : nameOf(newest.p) + ' PAS', (newest.e[0] === newest.e[1] ? `tidak ada kartu ${newest.e[0]}` : `tidak ada kartu ${newest.e[0]} atau ${newest.e[1]}`), COL[newest.p]);
     else if (dead) banner('0-0 MATI', 'balak kosong tidak bisa turun lagi', '#ff3b5c');
-    else if (lastPlay && lastPlay.e[0] === lastPlay.e[1] && playsOf(G).length > 1) banner('SIANG ' + lastPlay.e[0], nameOf(lastPlay.p), COL[lastPlay.p]);
+    else if (lastPlay && lastPlay.e[0] === lastPlay.e[1] && playsOf(G).length > 1) {
+      // when only balak X is left, its holder is the one who declares the siang
+      const nx = M.game.history[G.history.length];
+      if (nx && nx.auto) banner('SIANG ' + lastPlay.e[0], `${nameOf(nx.p)} pegang balak ${lastPlay.e[0]}`, COL[nx.p]);
+      else banner('SIANG ' + lastPlay.e[0], nameOf(lastPlay.p), COL[lastPlay.p]);
+    }
   }
   if (newGame && G.reason === 'balak5') banner('BALAK 5!', nameOf(G.winner), COL[G.winner]);
   const newIdx = !newGame && G.history.length > S.lastLen && !G.history[G.history.length - 1].x ? G.history.length - 1 : -1;
@@ -921,7 +930,7 @@ function render() {
   const meP = V, myTurn = S.caught && G.status === 'play' && G.turn === meP && canAct(meP) && (S.mode !== 'hot' || $('curtain').hidden);
   $('me').style.setProperty('--c', COL[meP]);
   $('me').classList.toggle('myturn', active === meP && canAct(meP));
-  const zp = zerosPlayed(G), mv = myTurn ? legal(G, meP) : [];
+  const zp = zeroDead(G), mv = myTurn ? legal(G, meP) : [];
   const stCls = over ? (G.winner === meP ? ' win' : loser === meP ? ' lose' : ' safe') : active === meP && canAct(meP) ? ' now' : '';
   const status = over ? (G.winner === meP ? 'MENANG' : loser === meP ? 'KALAH' : 'AMAN') : active === meP && canAct(meP) ? (S.caught ? 'GILIRANMU' : 'Giliranmu…') : passed.has(meP) ? 'PAS' : '';
   $('meinfo').innerHTML = `${S.mode === 'hot' ? `<b>${esc(nameOf(meP))}</b>` : ''}<span class="mycnt"><b>${G.hands[meP].length}</b>kartu</span><span>skor ${over ? G.leftover[meP] : pipsOf(G.hands[meP], zp)}</span>${status ? `<span class="st${stCls}">${status}</span>` : ''}`;
@@ -973,7 +982,7 @@ $('btnMenu').onclick = () => { $('quitS').textContent = S.mode === 'online' ? 'K
 $('quitGo').onclick = () => { closePanels(); $('result').hidden = true; $('curtain').hidden = true; clearTimeout(S.botTimer); clearTimeout(S.pumpTimer); S.animating = false; leaveOnline(); S.mode = null; show('menu'); showResume(); };
 
 const meSeat = () => (S.mode === 'bot' ? 0 : S.mode === 'online' ? mySeatOnline() : -1);
-function deadHolder(G) { return zerosPlayed(G) >= 6 ? G.hands.findIndex((h) => h.some((t) => t[0] === 0 && t[1] === 0)) : -1; }
+function deadHolder(G) { return zeroDead(G) ? G.hands.findIndex((h) => h.some((t) => t[0] === 0 && t[1] === 0)) : -1; }
 function showResult() {
   const M = S.M, G = M.game, key = M.seed + ':' + M.gameNo; if (G.status !== 'over' || S.resultShown === key || $('game').hidden) return;
   S.resultShown = key;
@@ -1143,6 +1152,7 @@ showResume();
 if (!window.claude || !window.claude.use) $('btnOnline').hidden = true;
 const ro = new ResizeObserver(() => { if (S.M && !$('game').hidden) render(); }); ro.observe($('board'));
 
+window.__gapleT = { zeroDead };
 // layout audit: a match with long names, many lines and cards already on the table
 window.__gapleDemo = (lines = [13, 18, 9, 11]) => {
   const names = ['Bulus Rawa', 'Si Nitro', 'Si Drift', 'Si Turbo'];
@@ -1177,7 +1187,7 @@ window.__gapleLeakTest = (n = 150) => {
 };
 // self-test hook for development: plays bot-only games and checks the rules hold
 window.__gapleSelfTest = (n = 200) => {
-  let bad = 0, games = 0, siang = 0, dead = 0, b5 = 0, byBalak = 0, byBalakFail = 0;
+  let bad = 0, games = 0, siang = 0, siang0 = 0, dead = 0, b5 = 0, byBalak = 0, byBalakFail = 0;
   for (let s = 0; s < n; s++) {
     let M = newMatch([0, 1, 2, 3].map((i) => ({ kind: 'bot', level: i % 2 ? 'jago' : 'santai' })), 1000 + s);
     for (let g = 0; g < 6; g++) {
@@ -1189,7 +1199,10 @@ window.__gapleSelfTest = (n = 200) => {
       if (plays.length + G.hands.reduce((a, h) => a + h.length, 0) !== 28) bad++;
       if (G.open.type === 'zero' && plays.length && !(plays[0].t[0] === 0 && plays[0].t[1] === 0)) bad++;
       if (G.open.type === 'double' && plays.length && !(plays[0].t[0] === G.open.n && plays[0].t[1] === G.open.n)) bad++;
-      if (G.reason === 'siang') { siang++; if (G.ends[0] !== G.ends[1]) bad++; if (G.hands.some((h) => h.some((t) => has(t, G.ends[0])))) bad++; if (zerosPlayed(G) >= 6 && G.hands.some((h) => h.some((t) => t[0] === 0 && t[1] === 0))) dead++; }
+      if (G.reason === 'siang') { siang++; if (G.ends[0] !== G.ends[1]) bad++; if (G.hands.some((h) => h.some((t) => has(t, G.ends[0])))) bad++; if (zeroDead(G) && G.hands.some((h) => h.some((t) => t[0] === 0 && t[1] === 0))) dead++;
+        if (G.siang.n === 0) { siang0++; if (G.hands.some((h) => h.some((t) => t[0] === 0 && t[1] === 0))) bad++; if (G.leftover.some((v, q) => v !== G.hands[q].reduce((a, t) => a + t[0] + t[1], 0))) bad++; } }
+      // a 25 may only appear when 0-0 is truly dead
+      G.hands.forEach((h, q) => { if (h.some((t) => t[0] === 0 && t[1] === 0) && G.leftover[q] !== h.reduce((a, t) => a + t[0] + t[1], 0) + (zeroDead(G) ? DEAD00 : 0)) bad++; });
       if (G.reason === 'domino' && G.hands[G.winner].length) bad++;
       if (M.running[G.winner]) bad++;
       for (let q = 0; q < 4; q++) if (M.marks[q].length !== M.lines[q]) bad++;            // every line has a colour
@@ -1203,7 +1216,7 @@ window.__gapleSelfTest = (n = 200) => {
       M = nextGame(M);
     }
   }
-  return { games, bad, siang, dead, b5, byBalak, byBalakFail };
+  return { games, bad, siang, siang0, dead, b5, byBalak, byBalakFail };
 };
 }
 </script>

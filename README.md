@@ -15,7 +15,7 @@ Di HP, pilih **Tambahkan ke Layar Utama** supaya terbuka seperti aplikasi.
 - Habis kartu duluan menang. Yang kalah adalah pemain dengan skor (jumlah titik di tangan) terbanyak.
 - Siang: kedua ujung sama. Begitu angkanya habis, game langsung dinilai. Pembuat siang menang kalau skornya paling kecil (seri tetap menang); kalau tidak, dia kalah dan game berikutnya dibuka dengan balak angka siang. Kalau kartu angka siang tinggal balaknya, pemegang balak itulah yang siang.
 - 5 balak atau lebih di tangan: langsung menang.
-- Balak kosong mati (0-0 belum turun padahal 0-1 sampai 0-6 sudah turun) dihitung skor 25.
+- Balak kosong mati (0-0 belum turun, 0-1 sampai 0-6 sudah turun, dan tidak ada ujung 0) dihitung skor 25. Saat siang 0, pemegang 0-0 yang menyatakan siang, jadi 0-0 tidak mati.
 - Papan skor: kalah menyalakan garis (merah). Selama belum juara 1, garis bertambah setiap game (hitam). Juara 1 menghentikannya.
 
 ## Teknis
