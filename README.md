@@ -6,7 +6,7 @@ Game gaple (domino) di browser dengan gaya balap jalanan neon. Bisa dimainkan di
 Di HP, pilih **Tambahkan ke Layar Utama** supaya terbuka seperti aplikasi.
 
 ## Mode
-- **Lawan Bot**: tiga bot dengan level Santai, Jago, atau Dewa. Tombol **Dewa** menampilkan peluang menang setiap kartumu.
+- **Lawan Bot**: tiga bot dengan level Santai, Jago, atau Dewa. Tombol **Dewa** (Bisikan Dewa) menandai kartu terbaik dengan peluang menang, risiko kalah, dan alasannya. Bisikan menebak kartu lawan hanya dari meja dan langkah yang sudah mereka mainkan, lalu mensimulasikan sisa permainan ratusan kali.
 - **Satu HP**: 2–4 orang gantian pegang HP; kartu ditutup setiap ganti giliran.
 
 ## Aturan meja

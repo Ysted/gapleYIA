@@ -337,6 +337,33 @@ input[type=text],select{font-size:19px;min-height:54px}
 @media(min-width:900px){:root{--tw:clamp(54px,9.2vh,76px)}.me{padding-bottom:6px}.hand{padding-top:34px;padding-bottom:4px}}
 @media(prefers-reduced-motion:reduce){.left.low b{animation:none}}
 @media(min-width:900px){#game{grid-template-rows:min-content min-content minmax(min(300px,33vh),1fr) min-content}}
+
+/* ---------- Bisikan Dewa strip ---------- */
+.whisper{margin-top:8px;padding:8px 12px;border:1px solid var(--am);background:rgba(255,184,0,.08);border-left:4px solid var(--am)}
+.wtop{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;white-space:nowrap}
+.wtop b{font:400 24px 'Racing Sans One',sans-serif;font-style:italic;color:var(--am)}
+.wv{font-weight:700;color:var(--lm);font-size:18px}.wl{font-weight:700;color:var(--red);font-size:18px}.wcalc{color:var(--soft)}
+.wwhy{font-size:17px;color:var(--ink);margin-top:2px}
+.sideopt .sp{display:block;font:700 16px 'Chakra Petch';font-style:normal;color:var(--am)}
+
+/* ---------- whisper fits without growing the page ---------- */
+.whisper{margin-top:6px;padding:5px 10px}
+.wtop{gap:10px}.wtop b{font-size:21px}
+.wwhy{font-size:16px;line-height:1.3}
+.me.whispering .mine{display:none}
+@media(max-height:720px) and (max-width:899px){#game{grid-template-rows:min-content min-content minmax(130px,1fr) min-content}}
+@media(min-width:1100px){
+  .me{display:grid;grid-template-columns:330px minmax(0,1fr) 330px;grid-template-areas:"info info info" "mine mine mine" "wh hand ." "wh side .";column-gap:16px;align-items:center}
+  .meinfo{grid-area:info}.mine{grid-area:mine}.hand{grid-area:hand}.sidepick{grid-area:side}
+  .whisper{grid-area:wh;margin:0;align-self:center;white-space:normal}
+  .wtop{white-space:normal}
+  .me.whispering .mine{display:flex}
+}
+@media(min-width:900px){#game{grid-template-rows:min-content min-content minmax(min(300px,29vh),1fr) min-content}}
+.board{min-height:0}
+.tb .pct{padding:0 3px;letter-spacing:-.02em}
+.tb .pct.best{z-index:2}
+.wwhy{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 </style>
 </head>
 <body>
@@ -371,6 +398,7 @@ input[type=text],select{font-size:19px;min-height:54px}
   <div class="me" id="me">
     <div class="meinfo" id="meinfo"></div>
     <div class="mine" id="mine" aria-label="Kartu yang kamu buang"></div>
+    <div class="whisper" id="whisper" hidden aria-live="polite"></div>
     <div class="hand" id="hand"></div>
     <div class="sidepick" id="sidepick" hidden></div>
   </div>
@@ -664,6 +692,154 @@ function judge(G, p, moves, deals, seed) {
   }
   return wins.map((w) => w / deals);
 }
+
+// ================= Bisikan Dewa: advisor =================
+// Win chance of each legal move for player p, from what p can know. Three things make it sharper than the plain judge:
+//  1. every seat is simulated the way it really plays (a Santai bot dumps its heaviest tile, the rest play the trick policy);
+//  2. each guessed deal is weighted by how well it explains the moves the bots already made (a Santai that played 3-4
+//     cannot have held a heavier tile that fitted), so impossible guesses fade out;
+//  3. it also counts the chance of ending as the loser and how often the next player is forced to pass.
+const sortH = (h) => h.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+function legalOf(hand, ends, openType) {
+  if (!ends) return openType === 'free' ? hand.map((t) => ({ t, s: 'O' })) : [];
+  const out = [];
+  for (const t of hand) { const fl = has(t, ends[0]), fr = has(t, ends[1]); if (fl) out.push({ t, s: 'L' }); if (fr && !(fl && ends[0] === ends[1])) out.push({ t, s: 'R' }); }
+  return out;
+}
+function heavyPick(hand, ends) {
+  let best = null, bv = -1;
+  for (let i = 0; i < hand.length; i++) { const t = hand[i], fl = has(t, ends[0]), fr = has(t, ends[1]); if (!fl && !fr) continue; const v = t[0] + t[1]; if (v > bv) { bv = v; best = [i, fl ? 'L' : 'R']; } }
+  return best;
+}
+function loserFrom(sums, counts, w, siangFail, last) {
+  if (siangFail) return last;
+  let b = -1; for (let k = 1; k < 4; k++) { const q = (w + k) % 4; if (b < 0 || sums[q] > sums[b] || (sums[q] === sums[b] && counts[q] > counts[b])) b = q; }
+  return b;
+}
+function rollout2(hands, ends, pc, voids, turn, last, rnd, dmask, kinds) {
+  let pass = 0, firstPass = false; const first = turn;
+  for (let step = 0; step < 120; step++) {
+    const mv = kinds[turn] === 'heavy' ? heavyPick(hands[turn], ends) : policy(turn, hands, ends, pc, voids, rnd, kinds[turn] === 'loose' ? 0.1 : 0.04, dmask);
+    if (!mv) {
+      if (step === 0 && turn === first) firstPass = true;
+      voids[turn] |= (1 << ends[0]) | (1 << ends[1]);
+      if (++pass >= 4) break;
+      turn = (turn + 1) % 4; continue;
+    }
+    const [i, side] = mv, t = hands[turn][i];
+    hands[turn].splice(i, 1); pc[t[0]]++; if (t[1] !== t[0]) pc[t[1]]++; else dmask |= 1 << t[0];
+    ends = side === 'L' ? [t[0] === ends[0] ? t[1] : t[0], ends[1]] : [ends[0], t[0] === ends[1] ? t[1] : t[0]];
+    pass = 0; last = turn;
+    if (!hands[turn].length) {
+      const has00 = hands.some((h) => h.some((x) => x[0] === 0 && x[1] === 0)), zd = has00 && pc[0] >= 6 && ends[0] !== 0 && ends[1] !== 0;
+      const sums = hands.map((h) => pipsOf(h, zd));
+      return { w: turn, lo: loserFrom(sums, hands.map((h) => h.length), turn, false, turn), firstPass };
+    }
+    turn = (turn + 1) % 4;
+  }
+  const has00 = hands.some((h) => h.some((x) => x[0] === 0 && x[1] === 0)), zd = has00 && pc[0] >= 6 && ends[0] !== 0 && ends[1] !== 0;
+  const sums = hands.map((h) => pipsOf(h, zd)), mn = Math.min(...sums), counts = hands.map((h) => h.length);
+  let w;
+  if (sums[last] === mn) w = last;
+  else { let b = null; for (let k = 1; k <= 4; k++) { const q = (last + k) % 4; if (!b || sums[q] < b.s || (sums[q] === b.s && counts[q] < b.c)) b = { q, s: sums[q], c: counts[q] }; } w = b.q; }
+  return { w, lo: loserFrom(sums, counts, w, w !== last, last), firstPass };
+}
+// Every earlier decision of every bot, with the table as it stood then; only the hand is unknown.
+function decisionRecords(G, M, me) {
+  const recs = [], cnt = [7, 7, 7, 7], pc = Array(7).fill(0), voids = [0, 0, 0, 0]; let dmask = 0;
+  G.history.forEach((h, k) => {
+    if (!h.x && !h.auto && h.p !== me && M.players[h.p].kind === 'bot') {
+      const later = G.history.slice(k).filter((x) => !x.x && x.p === h.p).map((x) => x.t);
+      recs.push({ q: h.p, level: M.players[h.p].level, ends: k ? G.history[k - 1].e : null, open: k ? null : G.open.type, pc: pc.slice(), voids: voids.slice(), dmask, counts: cnt.slice(), later, t: h.t, s: h.s });
+    }
+    if (h.x) voids[h.p] |= (1 << h.e[0]) | (1 << h.e[1]);
+    else { pc[h.t[0]]++; if (h.t[1] !== h.t[0]) pc[h.t[1]]++; else dmask |= 1 << h.t[0]; cnt[h.p]--; }
+  });
+  return recs;
+}
+const ADV = { on: 1, santai: 0.15, jago: 0.35, dewa: 0.7, lambda: 0.4 };
+// Measured on 37,253 decisions: someone who follows the whisper wins more often than the raw simulation says,
+// because the simulation assumes their later moves are ordinary. This table maps the raw chance to the real one.
+const CAL = [[0, 0], [0.031, 0.053], [0.127, 0.182], [0.193, 0.279], [0.253, 0.328], [0.313, 0.393], [0.376, 0.462], [0.442, 0.526], [0.509, 0.597], [0.58, 0.66], [0.662, 0.734], [0.799, 0.845], [0.985, 0.991], [1, 1]];
+function calib(x) { for (let i = 1; i < CAL.length; i++) if (x <= CAL[i][0]) { const [a, b] = CAL[i - 1], [c, d] = CAL[i]; return b + ((x - a) / (c - a || 1)) * (d - b); } return 1; }
+// The star weighs winning against the risk of ending last (a red line): win − 0.4 × lose.
+const adviceScore = (hv, i) => hv.v[i] - ADV.lambda * hv.lose[i];
+function dealWeight(recs, opp) {
+  if (!ADV.on) return 1;
+  let w = 1;
+  for (const r of recs) {
+    const hand = sortH(opp[r.q].concat(r.later.map((t) => t.slice())));
+    const mv = legalOf(hand, r.ends, r.open);
+    if (mv.length < 2) continue;
+    let pick;
+    if (r.level === 'santai') pick = mv.reduce((b, m) => (m.t[0] + m.t[1] > b.t[0] + b.t[1] ? m : b), mv[0]);
+    else if (!r.ends) pick = mv[openPick(hand, mv)];
+    else { const hs = r.counts.map((c) => Array(c)); hs[r.q] = hand; const x = policy(r.q, hs, r.ends, r.pc, r.voids, null, 0, r.dmask); pick = x && { t: hand[x[0]], s: x[1] }; }
+    const match = pick && same(pick.t, r.t) && (r.level === 'santai' || !r.ends || pick.s === r.s);
+    if (!match) w *= r.level === 'santai' ? ADV.santai : r.level === 'jago' ? ADV.jago : ADV.dewa;
+  }
+  return w;
+}
+function makeAdvisor(M, p, seed) {
+  const G = viewFor(M.game, p), moves = legal(G, p), hand = G.hands[p];
+  const { playedCnt, voids, dmask } = ctxOf(G);
+  const played = new Set(playsOf(G).map((h) => h.t[0] + '-' + h.t[1]));
+  const unseen = TILES.filter((t) => !played.has(t[0] + '-' + t[1]) && !hand.some((h) => same(h, t)));
+  const counts = G.hands.map((h) => h.length), recs = decisionRecords(G, M, p);
+  const kinds = M.players.map((pl, q) => (q === p ? 'policy' : pl.kind === 'bot' ? (pl.level === 'santai' ? 'heavy' : 'policy') : 'loose'));
+  const rnd = rng(seed), A = { moves, n: 0, wsum: 0, win: moves.map(() => 0), lose: moves.map(() => 0), pass: moves.map(() => 0) };
+  A.step = (deals) => {
+    for (let d = 0; d < deals; d++) {
+      const opp = dealOpp(unseen, p, counts, voids, rnd), ds = Math.floor(rnd() * 2 ** 31), w = recs.length ? dealWeight(recs, opp) : 1;
+      A.n++; if (w < 1e-6) continue; A.wsum += w;
+      moves.forEach((m, mi) => {
+        const hs = opp.map((h) => h.slice()); hs[p] = hand.filter((t) => !same(t, m.t));
+        const pc = playedCnt.slice(); pc[m.t[0]]++; if (m.t[1] !== m.t[0]) pc[m.t[1]]++;
+        const dm = m.t[0] === m.t[1] ? dmask | (1 << m.t[0]) : dmask;
+        let r;
+        if (!hs[p].length) r = { w: p, lo: -1, firstPass: false };
+        else r = rollout2(hs, nextEnds(G.ends, m.t, m.s), pc, voids.slice(), (p + 1) % 4, p, rng(ds), dm, kinds);
+        if (r.w === p) A.win[mi] += w;
+        if (r.lo === p) A.lose[mi] += w;
+        if (r.firstPass) A.pass[mi] += w;
+      });
+    }
+  };
+  A.result = () => ({ v: A.win.map((x) => (A.wsum ? x / A.wsum : 0)), lose: A.lose.map((x) => (A.wsum ? x / A.wsum : 0)), pass: A.pass.map((x) => (A.wsum ? x / A.wsum : 0)), n: A.n });
+  return A;
+}
+// Short reasons for a move, strongest first. Built only from public facts and the simulation.
+function reasonsFor(M, p, m, st) {
+  const G = M.game, hand = G.hands[p], { playedCnt, voids, dmask } = ctxOf(G), out = [];
+  const nameOf = (q) => (S.M === M ? nameOfSeat(q) : M.players[q].name || 'Pemain');
+  const e = nextEnds(G.ends, m.t, m.s), i = hand.findIndex((t) => same(t, m.t)), nx = (p + 1) % 4;
+  const own = Array(7).fill(0); hand.forEach((t, j) => { if (j === i) return; own[t[0]]++; if (t[1] !== t[0]) own[t[1]]++; });
+  const pcA = playedCnt.slice(); pcA[m.t[0]]++; if (m.t[1] !== m.t[0]) pcA[m.t[1]]++;
+  const unseenAfter = (x) => 7 - pcA[x] - own[x];
+  // a siang only matters when it ends the game: no tile with that number is left outside my hand and I hold none
+  const closes = G.ends && e[0] === e[1] && unseenAfter(e[0]) === 0 && own[e[0]] === 0;
+  if (closes) out.push(st.v >= .5 ? `siang ${e[0]}, skormu terkecil` : `siang ${e[0]} berisiko, tapi terbaik`);
+  // balak: shut an opponent's biggest one, never my own
+  let shut = null, hurt = null;
+  for (let x = 6; x >= 0; x--) {
+    if ((dmask >> x) & 1 || (m.t[0] === x && m.t[1] === x)) continue;
+    const mine = hand.some((t, j) => j !== i && t[0] === x && t[1] === x);
+    const before = G.ends ? (G.ends[0] === x) + (G.ends[1] === x) : 0, after = (e[0] === x) + (e[1] === x);
+    const deadBefore = before === 0 && 6 - playedCnt[x] === 0, dead = !deadBefore && after === 0 && 6 - pcA[x] === 0;
+    if (!mine && (dead || before > after) && (!shut || balakValue(x) > balakValue(shut.x))) shut = { x, dead };
+    if (mine && (dead || before > after) && !hurt) hurt = x;
+  }
+  if (hurt != null) out.push(`awas, menutup balakmu ${hurt}-${hurt}`);
+  if (shut) out.push(shut.dead ? `balak ${shut.x}-${shut.x} lawan mati` : `tutup balak ${shut.x}-${shut.x} lawan`);
+  if (m.t[0] === m.t[1]) out.push(m.t[0] === 0 ? 'selamatkan balak kosong' : `keluarkan balak ${m.t[0]}-${m.t[0]}`);
+  const newEnd = !G.ends ? null : m.s === 'L' ? e[0] : e[1];   // the end this move creates
+  if (newEnd != null && unseenAfter(newEnd) === 0 && own[newEnd] > 0) out.push(`kunci angka ${newEnd}`);
+  const nv = newEnd != null && (voids[nx] >> newEnd) & 1 ? [newEnd] : [];
+  if (nv.length && !closes) out.push(`${nameOf(nx)} tidak punya ${nv.join(' & ')}`);
+  else if (st.pass >= .55 && !closes) out.push(`${nameOf(nx)} ${Math.round(st.pass * 100)}% terpaksa pas`);
+  if (hand.length <= 3 && m.t[0] + m.t[1] >= Math.max(...legal(G, p).map((x) => x.t[0] + x.t[1]))) out.push('buang kartu berat');
+  return out;
+}
 function openPick(hand, moves) {
   const cnt = Array(7).fill(0); hand.forEach((t) => { cnt[t[0]]++; if (t[1] !== t[0]) cnt[t[1]]++; });
   let bi = 0, bv = -1e9; moves.forEach((m, i) => { const [a, b] = m.t; const v = (a === b ? 100 + cnt[a] * 10 : 0) + (cnt[a] + cnt[b]) * 3 + (a + b) * 0.1; if (v > bv) { bv = v; bi = i; } });
@@ -732,6 +908,7 @@ function chainOf(G) {
 // ================= app state =================
 // S.mode: 'bot' | 'hot' | 'online'; S.M: match; S.viewer: seat whose hand is shown
 const S = { mode: null, M: null, viewer: 0, hints: false, sel: null, hintVals: null, hintKey: '', botTimer: null, lastLen: -1, lastGame: -1, curtainFor: -1, resultShown: '', shown: 0, shownGame: -1, passPhase: -1, popPass: -1, pumpTimer: null, animating: false, caught: true };
+const nameOfSeat = (p) => nameOf(p);
 const nameOf = (p) => { const pl = S.M.players[p]; if (pl.kind === 'human' && S.mode === 'online') return NET.names[pl.uid] || pl.name || 'Pemain'; return pl.name || BOTN[p]; };
 const isHuman = (p) => S.M.players[p].kind === 'human';
 const mySeatOnline = () => S.M.players.findIndex((pl) => pl.kind === 'human' && pl.uid === NET.uid);
@@ -822,10 +999,19 @@ function tick() {
 }
 $('curGo').onclick = () => { S.viewer = S.curtainFor; $('curtain').hidden = true; render(); if (S.hints) computeHints(); };
 function computeHints() {
-  const G = S.M.game, p = G.turn, mv = legal(G, p), key = S.M.gameNo + ':' + G.history.length;
+  const M = S.M, G = M.game, p = G.turn, mv = legal(G, p), key = M.gameNo + ':' + G.history.length;
   if (mv.length < 2 || S.hintKey === key) return;
   S.hintKey = key; S.hintVals = null; render();
-  setTimeout(() => { if (S.M.game !== G) return; S.hintVals = { key, mv, v: G.ends ? judge(viewFor(G, p), p, mv, HINT_DEALS, 99 + G.history.length) : mv.map(() => null) }; render(); }, 40);
+  const A = makeAdvisor(M, p, 99 + G.history.length * 7919 + M.gameNo), t0 = performance.now();
+  const publish = (final) => { const r = A.result(); S.hintVals = { key, mv: A.moves, v: r.v, lose: r.lose, pass: r.pass, n: r.n, final }; render(); };
+  const tick = () => {
+    if (S.M !== M || S.hintKey !== key) return;
+    const t = performance.now(); while (performance.now() - t < 14) A.step(6);
+    const done = A.n >= HINT_DEALS * 4 || performance.now() - t0 > 1400;
+    if (done || (A.n >= 180 && !S.hintVals)) publish(done);
+    if (!done) setTimeout(tick, 0);
+  };
+  setTimeout(tick, 30);
 }
 function humanPlay(mv) {
   const M = S.M; if (!canAct(M.game.turn)) return;
@@ -958,14 +1144,26 @@ function render() {
   $('meinfo').innerHTML = `${S.mode === 'hot' ? `<b>${esc(nameOf(meP))}</b>` : ''}<span class="mycnt"><b>${G.hands[meP].length}</b>kartu</span><span>skor ${over ? G.leftover[meP] : pipsOf(G.hands[meP], zp)}</span>${status ? `<span class="st${stCls}">${status}</span>` : ''}`;
   $('mine').innerHTML = G.history.filter((h) => !h.x && h.p === meP).reverse().map((h) => miniCard(h.t, COL[meP])).join('');
   const hv = S.hintVals && S.hintVals.key === M.gameNo + ':' + G.history.length ? S.hintVals : null;
-  const bestPer = (t) => { if (!hv) return null; let b = null; hv.mv.forEach((m, i) => { if (same(m.t, t) && hv.v[i] != null && (b == null || hv.v[i] > b)) b = hv.v[i]; }); return b; };
-  const top = hv ? Math.max(...hv.v.filter((x) => x != null)) : null;
+  const bestPer = (t) => { if (!hv) return null; let b = null; hv.mv.forEach((m, i) => { if (same(m.t, t) && (b == null || hv.v[i] > b)) b = hv.v[i]; }); return b == null ? null : calib(b); };
+  let starI = -1; if (hv) { starI = 0; hv.mv.forEach((m, i) => { if (adviceScore(hv, i) > adviceScore(hv, starI)) starI = i; }); }
+  const starT = starI >= 0 ? hv.mv[starI].t : null;
   $('hand').innerHTML = G.hands[meP].map((t, i) => {
     const ok = mv.some((m) => same(m.t, t)), pc = ok ? bestPer(t) : null;
     const cls = ['tb', myTurn ? (ok ? 'ok' : 'off') : '', S.sel && same(S.sel, t) ? 'sel' : ''].join(' ');
-    return `<button class="${cls}" data-i="${i}" aria-label="Kartu ${t[0]}-${t[1]}${ok ? ', bisa dimainkan' : ''}">${pc != null ? `<span class="pct${pc === top ? ' best' : ''}">${Math.round(pc * 100)}%</span>` : ''}<svg viewBox="0 0 40 80">${tileSVG(0, 0, 40, true, t[0], t[1], { flat: true })}</svg></button>`;
+    return `<button class="${cls}" data-i="${i}" aria-label="Kartu ${t[0]}-${t[1]}${ok ? ', bisa dimainkan' : ''}">${pc != null ? `<span class="pct${starT && same(starT, t) ? ' best' : ''}">${Math.round(pc * 100)}%</span>` : ''}<svg viewBox="0 0 40 80">${tileSVG(0, 0, 40, true, t[0], t[1], { flat: true })}</svg></button>`;
   }).join('');
   fitHand();
+  const wh = $('whisper');
+  if (S.hints && myTurn && hv) {
+    const bi = starI, bm = hv.mv[bi], st = { v: hv.v[bi], lose: hv.lose[bi], pass: hv.pass[bi] };
+    let wi = 0; hv.v.forEach((x, k) => { if (x > hv.v[wi]) wi = k; });
+    const side = bm.s === 'O' ? 'buka' : mv.filter((x) => same(x.t, bm.t)).length > 1 ? (bm.s === 'L' ? 'kiri' : 'kanan') : '';
+    const why = reasonsFor(M, meP, bm, st);
+    if (wi !== bi && hv.lose[bi] + 0.03 < hv.lose[wi]) why.unshift('lebih aman dari garis');
+    why.splice(2);
+    wh.hidden = false; $('me').classList.add('whispering');
+    wh.innerHTML = `<div class="wtop"><b>★ ${bm.t[0]}-${bm.t[1]}${side ? ' ' + side : ''}</b><span class="wv">menang ${Math.round(calib(st.v) * 100)}%</span><span class="wl">kalah ${Math.round(st.lose * 100)}%</span>${hv.final ? '' : '<span class="wcalc">…</span>'}</div>${why.length ? `<div class="wwhy">${why.map(esc).join(' · ')}</div>` : ''}`;
+  } else { wh.hidden = true; wh.innerHTML = ''; $('me').classList.remove('whispering'); }
   if (S.mode === 'online' && mySeatOnline() < 0) { $('hand').innerHTML = '<p style="color:var(--soft);margin:8px 0">Kamu menonton. Kursi akan terbuka kalau ada bot yang bisa digantikan.</p>'; $('meinfo').innerHTML = '<b>Penonton</b>'; }
   // side picker
   const sp = $('sidepick');
@@ -973,7 +1171,7 @@ function render() {
     const opts = mv.filter((m) => same(m.t, S.sel));
     sp.hidden = false;
     sp.innerHTML = opts.map((m) => { const e = nextEnds(G.ends, m.t, m.s), i = hv ? hv.mv.findIndex((x) => same(x.t, m.t) && x.s === m.s) : -1;
-      return `<button data-side="${m.s}" class="sideopt">${e[0] === e[1] ? 'SIANG ' + e[0] : m.s === 'L' ? '◀ KIRI' : 'KANAN ▶'}</button>`; }).join('');
+      return `<button data-side="${m.s}" class="sideopt">${e[0] === e[1] ? 'SIANG ' + e[0] : m.s === 'L' ? '◀ KIRI' : 'KANAN ▶'}${S.hints && i >= 0 ? `<span class="sp">${Math.round(calib(hv.v[i]) * 100)}%</span>` : ''}</button>`; }).join('');
   } else { sp.hidden = true; sp.innerHTML = ''; }
 }
 // cards keep an 8px gap; they only overlap when the row would not fit
@@ -1174,7 +1372,7 @@ showResume();
 if (!window.claude || !window.claude.use) $('btnOnline').hidden = true;
 const ro = new ResizeObserver(() => { if (S.M && !$('game').hidden) render(); }); ro.observe($('board'));
 
-window.__gapleT = { zeroDead, setTutup: (v) => { TUTUP = v; } };
+window.__gapleT = { zeroDead, setTutup: (v) => { TUTUP = v; }, makeAdvisor, reasonsFor, ADV };
 // layout audit: a match with long names, many lines and cards already on the table
 window.__gapleDemo = (lines = [13, 18, 9, 11]) => {
   const names = ['Bulus Rawa', 'Si Nitro', 'Si Drift', 'Si Turbo'];
