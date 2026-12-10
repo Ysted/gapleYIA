@@ -561,12 +561,32 @@ function nextGame(M0) { const M = clone(M0); M.open = M.game.nextOpen; M.gameNo+
 
 // ================= bots =================
 function ctxOf(G) {
-  const playedCnt = Array(7).fill(0), voids = [0, 0, 0, 0];
-  for (const h of G.history) { if (h.x) voids[h.p] |= (1 << h.e[0]) | (1 << h.e[1]); else { playedCnt[h.t[0]]++; if (h.t[1] !== h.t[0]) playedCnt[h.t[1]]++; } }
-  return { playedCnt, voids };
+  const playedCnt = Array(7).fill(0), voids = [0, 0, 0, 0]; let dmask = 0;
+  for (const h of G.history) { if (h.x) voids[h.p] |= (1 << h.e[0]) | (1 << h.e[1]); else { playedCnt[h.t[0]]++; if (h.t[1] !== h.t[0]) playedCnt[h.t[1]]++; else dmask |= 1 << h.t[0]; } }
+  return { playedCnt, voids, dmask };
 }
 // heuristic policy (the "all known tricks" player); returns [handIndex, side] or null
-function policy(p, hands, ends, playedCnt, voids, rnd, eps) {
+// TUTUP BALAK: steer the game so an opponent's balak can no longer be played (biggest balak first,
+// 0-0 counts as biggest because a dead 0-0 scores 25), and never shut the number of a balak you hold.
+// A bot only knows its own hand: a balak that is not on the table and not in its hand belongs to an opponent.
+let TUTUP = 0.5;
+const balakValue = (x) => (x === 0 ? DEAD00 : 2 * x) / 6;
+function tutupBalak(hand, i, ends, e, playedCnt, dmask) {
+  const t = hand[i]; let v = 0;
+  for (let x = 0; x <= 6; x++) {
+    if ((dmask >> x) & 1) continue;                                   // balak x already played
+    if (t[0] === x && t[1] === x) continue;                           // I am playing balak x itself
+    const mine = hand.some((h, j) => j !== i && h[0] === x && h[1] === x);
+    const shownBefore = (ends[0] === x) + (ends[1] === x), shownAfter = (e[0] === x) + (e[1] === x);
+    const leftX = 6 - playedCnt[x] - (has(t, x) ? 1 : 0);             // non-double x tiles not yet on the table
+    const dead = shownAfter === 0 && leftX === 0;                     // nothing can ever put x on an end again
+    const w = balakValue(x), closed = shownBefore - shownAfter;
+    if (mine) v -= w * (2.5 * Math.max(0, closed) + (dead ? 8 : 0)); // keep my own balak alive
+    else v += w * (2 * closed + (dead ? 5 : 0));                      // shut an opponent's balak
+  }
+  return v;
+}
+function policy(p, hands, ends, playedCnt, voids, rnd, eps, dmask = 0) {
   const hand = hands[p], moves = [];
   for (let i = 0; i < hand.length; i++) { const t = hand[i], fl = has(t, ends[0]), fr = has(t, ends[1]); if (fl) moves.push([i, 'L']); if (fr && !(fl && ends[0] === ends[1])) moves.push([i, 'R']); }
   if (moves.length <= 1) return moves[0] || null;
@@ -585,17 +605,18 @@ function policy(p, hands, ends, playedCnt, voids, rnd, eps) {
     const nx = (p + 1) % 4; v += ((voids[nx] >> e[0]) & 1) * 3 + ((voids[nx] >> e[1]) & 1) * 3;
     for (const x of e[0] === e[1] ? [e[0]] : e) if (unseen(x) === 0 && rest[x] > 0) v += 4;
     if (e[0] === e[1] && unseen(e[0]) === 0 && rest[e[0]] === 0) { let lo = 1e9; for (let q = 0; q < 4; q++) if (q !== p) lo = Math.min(lo, hands[q].length * 6); v += myP - a - b <= lo * 0.6 ? 50 : -50; }
+    if (TUTUP) v += TUTUP * tutupBalak(hand, i, ends, e, playedCnt, dmask);
     if (v > bv) { bv = v; best = [i, side]; }
   }
   return best;
 }
-function rollout(hands, ends, pc, voids, turn, last, rnd) {
+function rollout(hands, ends, pc, voids, turn, last, rnd, dmask = 0) {
   let pass = 0;
   for (let step = 0; step < 120; step++) {
-    const mv = policy(turn, hands, ends, pc, voids, rnd, 0.08);
+    const mv = policy(turn, hands, ends, pc, voids, rnd, 0.08, dmask);
     if (!mv) { voids[turn] |= (1 << ends[0]) | (1 << ends[1]); if (++pass >= 4) break; turn = (turn + 1) % 4; continue; }
     const [i, side] = mv, t = hands[turn][i];
-    hands[turn].splice(i, 1); pc[t[0]]++; if (t[1] !== t[0]) pc[t[1]]++;
+    hands[turn].splice(i, 1); pc[t[0]]++; if (t[1] !== t[0]) pc[t[1]]++; else dmask |= 1 << t[0];
     ends = side === 'L' ? [t[0] === ends[0] ? t[1] : t[0], ends[1]] : [ends[0], t[0] === ends[1] ? t[1] : t[0]];
     pass = 0; last = turn;
     if (!hands[turn].length) return turn;
@@ -627,7 +648,7 @@ function dealOpp(unseen, me, counts, voids, rnd) {
 }
 // Monte Carlo judge: win chance of each legal move, from what player p can know
 function judge(G, p, moves, deals, seed) {
-  const rnd = rng(seed), { playedCnt, voids } = ctxOf(G), hand = G.hands[p];
+  const rnd = rng(seed), { playedCnt, voids, dmask } = ctxOf(G), hand = G.hands[p];
   const played = new Set(playsOf(G).map((h) => h.t[0] + '-' + h.t[1]));
   const unseen = TILES.filter((t) => !played.has(t[0] + '-' + t[1]) && !hand.some((h) => same(h, t)));
   const counts = G.hands.map((h) => h.length), wins = moves.map(() => 0);
@@ -636,7 +657,8 @@ function judge(G, p, moves, deals, seed) {
     moves.forEach((m, mi) => {
       const hands = opp.map((h) => h.slice()); hands[p] = hand.filter((t) => !same(t, m.t));
       const pc = playedCnt.slice(); pc[m.t[0]]++; if (m.t[1] !== m.t[0]) pc[m.t[1]]++;
-      const w = hands[p].length === 0 ? p : rollout(hands, nextEnds(G.ends, m.t, m.s), pc, voids.slice(), (p + 1) % 4, p, rng(ds));
+      const dm = m.t[0] === m.t[1] ? dmask | (1 << m.t[0]) : dmask;
+      const w = hands[p].length === 0 ? p : rollout(hands, nextEnds(G.ends, m.t, m.s), pc, voids.slice(), (p + 1) % 4, p, rng(ds), dm);
       if (w === p) wins[mi]++;
     });
   }
@@ -657,7 +679,7 @@ function botMove(M) {
   if (lv === 'santai') return heaviest();
   if (!G.ends) return mv[openPick(G.hands[p], mv)];
   if (lv === 'jago') {
-    const { playedCnt, voids } = ctxOf(G), r = policy(p, G.hands, G.ends, playedCnt, voids, null, 0);
+    const { playedCnt, voids, dmask } = ctxOf(G), r = policy(p, G.hands, G.ends, playedCnt, voids, null, 0, dmask);
     const t = G.hands[p][r[0]]; return mv.find((m) => same(m.t, t) && m.s === r[1]) || mv[0];
   }
   const v = judge(G, p, mv, DEWA_DEALS, (M.seed ^ (G.history.length * 2654435761)) >>> 0);
@@ -1152,7 +1174,7 @@ showResume();
 if (!window.claude || !window.claude.use) $('btnOnline').hidden = true;
 const ro = new ResizeObserver(() => { if (S.M && !$('game').hidden) render(); }); ro.observe($('board'));
 
-window.__gapleT = { zeroDead };
+window.__gapleT = { zeroDead, setTutup: (v) => { TUTUP = v; } };
 // layout audit: a match with long names, many lines and cards already on the table
 window.__gapleDemo = (lines = [13, 18, 9, 11]) => {
   const names = ['Bulus Rawa', 'Si Nitro', 'Si Drift', 'Si Turbo'];
