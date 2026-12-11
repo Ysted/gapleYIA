@@ -364,6 +364,15 @@ input[type=text],select{font-size:19px;min-height:54px}
 .tb .pct{padding:0 3px;letter-spacing:-.02em}
 .tb .pct.best{z-index:2}
 .wwhy{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* ---------- shuffle and deal ---------- */
+.dealfx{position:absolute;inset:0;pointer-events:none;z-index:3}
+.dealfx span{position:absolute;left:50%;top:50%;width:26px;height:46px;margin:-23px 0 0 -13px;border-radius:4px;background:linear-gradient(160deg,#2a2550,#120f24);border:2px solid var(--c);box-shadow:0 0 8px var(--c);animation:dealcard 1.4s cubic-bezier(.3,.7,.2,1) both}
+@keyframes dealcard{0%{transform:translate(0,0) rotate(0);opacity:0}12%{opacity:1}40%{transform:translate(var(--sx),var(--sy)) rotate(var(--rot))}62%{transform:translate(0,0) rotate(0)}100%{transform:translate(var(--ex),var(--ey)) rotate(0);opacity:0}}
+@media(prefers-reduced-motion:reduce){.dealfx span{animation:none;opacity:0}}
+.hand .tb{animation:handin .35s ease-out both}
+@keyframes handin{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.hand .tb{animation:none}}
 </style>
 </head>
 <body>
@@ -394,7 +403,7 @@ input[type=text],select{font-size:19px;min-height:54px}
   <div class="opp o1" id="o1"></div>
   <div class="opp o2" id="o2"></div>
   <div class="opp o3" id="o3"></div>
-  <div class="board" id="board"><svg id="bsvg" role="img" aria-label="Rantai kartu di meja"></svg><div class="endpill" id="endpill"></div><div id="banner"><b id="banB"></b><small id="banS"></small></div></div>
+  <div class="board" id="board"><svg id="bsvg" role="img" aria-label="Rantai kartu di meja"></svg><div class="endpill" id="endpill"></div><div id="banner"><b id="banB"></b><small id="banS"></small></div><div class="dealfx" id="dealfx" aria-hidden="true"></div></div>
   <div class="me" id="me">
     <div class="meinfo" id="meinfo"></div>
     <div class="mine" id="mine" aria-label="Kartu yang kamu buang"></div>
@@ -492,9 +501,17 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 
 function newMatch(players, seed) { const M = { players, score: [0, 0, 0, 0], gameNo: 1, open: { type: 'zero' }, seed: seed >>> 0, game: null }; M.game = startGame(M); return M; }
 // Each deal draws fresh randomness from the browser's crypto source, independent of every earlier game.
+// Your own taps and their timing are stirred into every deal, on top of the browser's crypto randomness.
+// A uniform crypto shuffle followed by any other shuffle stays perfectly fair, so this only adds randomness.
+let POOL = (Date.now() ^ 0x9e3779b9) >>> 0;
+const stir = (x) => { POOL = Math.imul(POOL ^ (x >>> 0), 2654435761) >>> 0; POOL ^= POOL >>> 15; };
+addEventListener('pointerdown', (e) => { stir(e.clientX * 73856093); stir(e.clientY * 19349663); stir(Math.floor(performance.now() * 1000)); }, { passive: true });
 function cryptoRand() { const a = new Uint32Array(2); crypto.getRandomValues(a); return (a[0] * 2 ** 21 + (a[1] >>> 11)) / 2 ** 53; }
 function startGame(M) {
-  const r = typeof crypto !== 'undefined' && crypto.getRandomValues ? cryptoRand : rng((M.seed + M.gameNo * 7919) >>> 0), d = shuffle(TILES, r);
+  const hasCrypto = typeof crypto !== 'undefined' && crypto.getRandomValues;
+  const r = hasCrypto ? cryptoRand : rng((M.seed + M.gameNo * 7919) >>> 0);
+  stir(Math.floor(performance.now() * 1000)); stir(hasCrypto ? crypto.getRandomValues(new Uint32Array(1))[0] : M.gameNo);
+  const d = shuffle(shuffle(TILES, r), rng(POOL));
   const hands = [0, 1, 2, 3].map((p) => d.slice(p * 7, p * 7 + 7).sort((a, b) => a[0] - b[0] || a[1] - b[1]));
   M.dbl = M.dbl || [[], [], [], []];
   hands.forEach((h, q) => M.dbl[q].push(h.filter((t) => t[0] === t[1]).length));
@@ -950,7 +967,8 @@ $('goHot').onclick = () => {
 
 function startLocal(mode, M, hints) {
   closePanels(); leaveOnline();
-  Object.assign(S, { mode, M, hints, sel: null, hintVals: null, hintKey: '', lastLen: -1, lastGame: -1, curtainFor: -1, resultShown: '', shown: M.game.history.length, shownGame: M.gameNo, passPhase: -1, popPass: -1 });
+  const fresh = !M.game.history.length && M.gameNo === 1;
+  Object.assign(S, { mode, M, hints, sel: null, hintVals: null, hintKey: '', lastLen: -1, lastGame: -1, curtainFor: -1, resultShown: '', shown: M.game.history.length, shownGame: fresh ? -1 : M.gameNo, passPhase: -1, popPass: -1 });
   S.viewer = mode === 'bot' ? 0 : M.players.findIndex((p) => p.kind === 'human');
   $('btnHint').setAttribute('aria-pressed', String(hints));
   show('game'); pump();
@@ -969,10 +987,16 @@ function viewOf(M) {
 }
 // Reveal pending events with pauses: a pass first shows whose turn it is, then stamps PAS.
 function pump() {
+  if (S.dealing) return;                       // the deal animation resumes playback itself
   clearTimeout(S.pumpTimer); clearTimeout(S.botTimer);
   const M = S.M; if (!M || $('game').hidden) return;
   const G = M.game, n = G.history.length;
-  if (S.shownGame !== M.gameNo) { S.shownGame = M.gameNo; S.shown = 0; S.passPhase = -1; }
+  if (S.shownGame !== M.gameNo) {
+    S.shownGame = M.gameNo; S.shown = 0; S.passPhase = -1;
+    S.dealing = true; render(); dealFx();
+    setTimeout(() => { S.dealing = false; $('dealfx').innerHTML = ''; S.lastLen = 0; render(); pump(); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 350 : 1500);
+    return;
+  }
   if (S.shown < n) {
     S.animating = true;
     const h = G.history[S.shown];
@@ -1068,8 +1092,35 @@ function renderSheet(M, caught) {
   const marks = (p) => { const m = marksOf(M, p); return pending.includes(p) ? m.slice(0, -1) : m; };
   $('sheet').innerHTML = [0, 1, 2, 3].map((p) => `<div class="r" style="--c:${COL[p]}"><span class="dot"><i></i></span><span class="nm">${esc(nameOf(p))}</span><span class="tcell">${tallyMarks(marks(p), 26)}</span></div>`).join('');
 }
+// 28 face-down cards are stirred in the middle of the table, then dealt counter-clockwise from you.
+function dealFx() {
+  const box = $('dealfx'), b = $('board').getBoundingClientRect(), r = rng(POOL ^ 0x5bd1e995);
+  const dir = [[0, 1], [1, 0], [0, -1], [-1, 0]];             // you (bottom), right, top, left
+  let html = '';
+  for (let i = 0; i < 28; i++) {
+    const seat = i % 4, [dx, dy] = dir[seat];
+    const sx = (r() - .5) * b.width * .55, sy = (r() - .5) * b.height * .45, rot = (r() - .5) * 140;
+    html += `<span style="--sx:${sx.toFixed(0)}px;--sy:${sy.toFixed(0)}px;--rot:${rot.toFixed(0)}deg;--ex:${(dx * (b.width / 2 - 20)).toFixed(0)}px;--ey:${(dy * (b.height / 2 - 30)).toFixed(0)}px;--c:${COL[(S.viewer + seat) % 4]};animation-delay:${(i * 0.022).toFixed(3)}s"></span>`;
+  }
+  box.innerHTML = html;
+  banner('KOCOK', 'Game ' + S.M.gameNo, '#19f0ff');
+}
+// While the cards are being shuffled the table shows nothing about anyone's hand or turn.
+function renderDealing(M) {
+  $('hudTitle').textContent = 'Kocok kartu'; $('hudSub').textContent = `Game ${M.gameNo}`;
+  ['o3', 'o2', 'o1'].forEach((id, k) => {
+    const p = (S.viewer + k + 1) % 4, el = $(id);
+    el.style.setProperty('--c', COL[p]); el.className = 'opp ' + id;
+    el.innerHTML = `<div class="nm"><span>${esc(nameOf(p))}</span></div><div class="left"><b>·</b></div><div class="played"></div>`;
+  });
+  $('bsvg').innerHTML = ''; $('endpill').innerHTML = '';
+  $('me').className = 'me'; $('me').style.setProperty('--c', COL[S.viewer]);
+  $('meinfo').innerHTML = ''; $('mine').innerHTML = ''; $('hand').innerHTML = ''; $('sidepick').hidden = true; $('whisper').hidden = true;
+}
 function render() {
-  const M = S.M; if (!M) return; const VW = viewOf(M), G = VW.G, V = S.viewer; S.caught = VW.caught;
+  const M = S.M; if (!M) return;
+  if (S.dealing) { renderDealing(M); return; }
+  const VW = viewOf(M), G = VW.G, V = S.viewer; S.caught = VW.caught;
   const over = G.status === 'over', loser = over ? loserOf(G) : -1, active = over ? -1 : G.turn;
   $('hudTitle').innerHTML = over ? 'Game selesai' : `Giliran <span style="color:${COL[active]}">${esc(active === meSeat() && canAct(active) ? 'kamu' : nameOf(active))}</span>`;
   $('hudSub').textContent = `Game ${M.gameNo}`;
@@ -1098,7 +1149,7 @@ function render() {
     }
   }
   if (newGame && G.reason === 'balak5') banner('BALAK 5!', nameOf(G.winner), COL[G.winner]);
-  const newIdx = !newGame && G.history.length > S.lastLen && !G.history[G.history.length - 1].x ? G.history.length - 1 : -1;
+  const newIdx = !newGame && G.history.length && G.history.length > S.lastLen && !G.history[G.history.length - 1].x ? G.history.length - 1 : -1;
   S.lastLen = G.history.length; S.lastGame = M.gameNo;
 
   // who passed since the last play

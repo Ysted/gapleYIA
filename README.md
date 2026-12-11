@@ -19,4 +19,4 @@ Di HP, pilih **Tambahkan ke Layar Utama** supaya terbuka seperti aplikasi.
 - Papan skor: kalah menyalakan garis (merah). Selama belum juara 1, garis bertambah setiap game (hitam). Juara 1 menghentikannya.
 
 ## Teknis
-Satu file `index.html` tanpa server dan tanpa build. Kocokan memakai angka acak kriptografis dari browser. Bot hanya melihat kartunya sendiri, kartu di meja, dan jumlah kartu lawan. Bot Jago dan Dewa berusaha menutup balak lawan (mulai dari yang terbesar) tanpa menutup balaknya sendiri.
+Satu file `index.html` tanpa server dan tanpa build. Kocokan memakai angka acak kriptografis dari browser, ditambah waktu dan posisi setiap ketukanmu di layar, dan setiap game baru dimulai dengan animasi kocok dan bagi kartu. Bot hanya melihat kartunya sendiri, kartu di meja, dan jumlah kartu lawan. Bot Jago dan Dewa berusaha menutup balak lawan (mulai dari yang terbesar) tanpa menutup balaknya sendiri.
