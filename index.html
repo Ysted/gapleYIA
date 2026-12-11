@@ -373,6 +373,13 @@ input[type=text],select{font-size:19px;min-height:54px}
 .hand .tb{animation:handin .35s ease-out both}
 @keyframes handin{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.hand .tb{animation:none}}
+
+/* ---------- no flicker on phones ---------- */
+.hand .tb{animation:none}
+.hand.dealt .tb{animation:handin .35s ease-out both}
+.opp.turn,.me.myturn{animation:none;box-shadow:0 0 22px -2px var(--c)}
+.left.low b{animation:none}
+@media(prefers-reduced-motion:reduce){.hand.dealt .tb{animation:none}}
 </style>
 </head>
 <body>
@@ -994,7 +1001,7 @@ function pump() {
   if (S.shownGame !== M.gameNo) {
     S.shownGame = M.gameNo; S.shown = 0; S.passPhase = -1;
     S.dealing = true; render(); dealFx();
-    setTimeout(() => { S.dealing = false; $('dealfx').innerHTML = ''; S.lastLen = 0; render(); pump(); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 350 : 1500);
+    setTimeout(() => { S.dealing = false; $('dealfx').innerHTML = ''; S.lastLen = 0; $('hand').dataset.key = ''; $('hand').classList.add('dealt'); setTimeout(() => $('hand').classList.remove('dealt'), 500); render(); pump(); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 350 : 1500);
     return;
   }
   if (S.shown < n) {
@@ -1111,12 +1118,14 @@ function renderDealing(M) {
   ['o3', 'o2', 'o1'].forEach((id, k) => {
     const p = (S.viewer + k + 1) % 4, el = $(id);
     el.style.setProperty('--c', COL[p]); el.className = 'opp ' + id;
-    el.innerHTML = `<div class="nm"><span>${esc(nameOf(p))}</span></div><div class="left"><b>·</b></div><div class="played"></div>`;
+    setHTML(el, `<div class="nm"><span>${esc(nameOf(p))}</span></div><div class="left"><b>·</b></div><div class="played"></div>`);
   });
-  $('bsvg').innerHTML = ''; $('endpill').innerHTML = '';
+  setHTML($('bsvg'), ''); setHTML($('endpill'), ''); $('hand').dataset.key = '';
   $('me').className = 'me'; $('me').style.setProperty('--c', COL[S.viewer]);
-  $('meinfo').innerHTML = ''; $('mine').innerHTML = ''; $('hand').innerHTML = ''; $('sidepick').hidden = true; $('whisper').hidden = true;
+  setHTML($('meinfo'), ''); setHTML($('mine'), ''); $('hand').innerHTML = ''; $('sidepick').hidden = true; $('whisper').hidden = true;
 }
+// Replace an element's content only when it really changes, so nothing re-animates or flashes on phones.
+function setHTML(el, html) { if (el.__h !== html) { el.__h = html; el.innerHTML = html; } }
 function render() {
   const M = S.M; if (!M) return;
   if (S.dealing) { renderDealing(M); return; }
@@ -1165,9 +1174,9 @@ function render() {
     const tag = over ? (G.winner === p ? '<span class="tag win">MENANG</span>' : loser === p ? '<span class="tag lose">KALAH</span>' : '')
       : isTurn ? (pl.kind === 'bot' && S.caught ? '<span class="tag now">mikir…</span>' : '<span class="tag now">GILIRAN</span>')
       : passed.has(p) ? `<span class="tag${popped ? ' pop' : ''}">PAS</span>` : '';
-    el.innerHTML = `<div class="nm"><i></i><span>${esc(nameOf(p))}</span></div>
+    setHTML(el, `<div class="nm"><i></i><span>${esc(nameOf(p))}</span></div>
       ${leftBox(G, p, over)}
-      ${tag ? `<div class="tagrow">${tag}</div>` : playedRow(G, p)}`;
+      ${tag ? `<div class="tagrow">${tag}</div>` : playedRow(G, p)}`);
   });
   // board
   const svg = $('bsvg'), u = 40, ch = chainOf(G);
@@ -1179,12 +1188,12 @@ function render() {
     svg.setAttribute('viewBox', `${-(L + 1.2) * u} ${minY * u} ${vbW * u} ${vbH * u}`);
     svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
     const lp = lastPlayIdx(G);
-    svg.innerHTML = tiles.map((t) => { const h = G.history[t.id]; return tileSVG(t.x * u, t.y * u, u, t.v, t.a, t.b, { cls: t.id === newIdx ? 'new' : '', glow: COL[h.p], style: t.id === lp ? `filter:drop-shadow(0 0 7px ${COL[h.p]}) drop-shadow(0 0 2px ${COL[h.p]})` : '' }); }).join('');
+    setHTML(svg, tiles.map((t) => { const h = G.history[t.id]; return tileSVG(t.x * u, t.y * u, u, t.v, t.a, t.b, { cls: t.id === newIdx ? 'new' : '', glow: COL[h.p], style: t.id === lp ? `filter:drop-shadow(0 0 7px ${COL[h.p]}) drop-shadow(0 0 2px ${COL[h.p]})` : '' }); }).join(''));
   } else {
     svg.setAttribute('viewBox', '-200 -60 400 120');
-    svg.innerHTML = `<text x="0" y="6" text-anchor="middle" font-size="18" fill="#9b99bb" font-family="Chakra Petch">${G.reason === 'balak5' ? 'Balak 5, tidak ada yang main' : esc(openText(G))}</text>`;
+    setHTML(svg, `<text x="0" y="6" text-anchor="middle" font-size="18" fill="#9b99bb" font-family="Chakra Petch">${G.reason === 'balak5' ? 'Balak 5, tidak ada yang main' : esc(openText(G))}</text>`);
   }
-  $('endpill').innerHTML = G.ends ? `Ujung <b>${G.ends[0]}</b> · <b>${G.ends[1]}</b>` : '';
+  setHTML($('endpill'), G.ends ? `Ujung <b>${G.ends[0]}</b> · <b>${G.ends[1]}</b>` : '');
   // my area
   const meP = V, myTurn = S.caught && G.status === 'play' && G.turn === meP && canAct(meP) && (S.mode !== 'hot' || $('curtain').hidden);
   $('me').style.setProperty('--c', COL[meP]);
@@ -1192,17 +1201,23 @@ function render() {
   const zp = zeroDead(G), mv = myTurn ? legal(G, meP) : [];
   const stCls = over ? (G.winner === meP ? ' win' : loser === meP ? ' lose' : ' safe') : active === meP && canAct(meP) ? ' now' : '';
   const status = over ? (G.winner === meP ? 'MENANG' : loser === meP ? 'KALAH' : 'AMAN') : active === meP && canAct(meP) ? (S.caught ? 'GILIRANMU' : 'Giliranmu…') : passed.has(meP) ? 'PAS' : '';
-  $('meinfo').innerHTML = `${S.mode === 'hot' ? `<b>${esc(nameOf(meP))}</b>` : ''}<span class="mycnt"><b>${G.hands[meP].length}</b>kartu</span><span>skor ${over ? G.leftover[meP] : pipsOf(G.hands[meP], zp)}</span>${status ? `<span class="st${stCls}">${status}</span>` : ''}`;
-  $('mine').innerHTML = G.history.filter((h) => !h.x && h.p === meP).reverse().map((h) => miniCard(h.t, COL[meP])).join('');
+  setHTML($('meinfo'), `${S.mode === 'hot' ? `<b>${esc(nameOf(meP))}</b>` : ''}<span class="mycnt"><b>${G.hands[meP].length}</b>kartu</span><span>skor ${over ? G.leftover[meP] : pipsOf(G.hands[meP], zp)}</span>${status ? `<span class="st${stCls}">${status}</span>` : ''}`);
+  setHTML($('mine'), G.history.filter((h) => !h.x && h.p === meP).reverse().map((h) => miniCard(h.t, COL[meP])).join(''));
   const hv = S.hintVals && S.hintVals.key === M.gameNo + ':' + G.history.length ? S.hintVals : null;
   const bestPer = (t) => { if (!hv) return null; let b = null; hv.mv.forEach((m, i) => { if (same(m.t, t) && (b == null || hv.v[i] > b)) b = hv.v[i]; }); return b == null ? null : calib(b); };
   let starI = -1; if (hv) { starI = 0; hv.mv.forEach((m, i) => { if (adviceScore(hv, i) > adviceScore(hv, starI)) starI = i; }); }
   const starT = starI >= 0 ? hv.mv[starI].t : null;
-  $('hand').innerHTML = G.hands[meP].map((t, i) => {
+  const cards = G.hands[meP].map((t, i) => {
     const ok = mv.some((m) => same(m.t, t)), pc = ok ? bestPer(t) : null;
-    const cls = ['tb', myTurn ? (ok ? 'ok' : 'off') : '', S.sel && same(S.sel, t) ? 'sel' : ''].join(' ');
-    return `<button class="${cls}" data-i="${i}" aria-label="Kartu ${t[0]}-${t[1]}${ok ? ', bisa dimainkan' : ''}">${pc != null ? `<span class="pct${starT && same(starT, t) ? ' best' : ''}">${Math.round(pc * 100)}%</span>` : ''}<svg viewBox="0 0 40 80">${tileSVG(0, 0, 40, true, t[0], t[1], { flat: true })}</svg></button>`;
-  }).join('');
+    return { t, i, ok, pc, best: !!(starT && same(starT, t)), cls: ['tb', myTurn ? (ok ? 'ok' : 'off') : '', S.sel && same(S.sel, t) ? 'sel' : ''].join(' ') };
+  });
+  const handKey = cards.map((c) => `${c.t}|${c.cls}|${c.pc != null}`).join(';');
+  const hEl = $('hand');
+  if (hEl.dataset.key !== handKey) {
+    hEl.dataset.key = handKey;
+    hEl.innerHTML = cards.map((c) => `<button class="${c.cls}" data-i="${c.i}" aria-label="Kartu ${c.t[0]}-${c.t[1]}${c.ok ? ', bisa dimainkan' : ''}">${c.pc != null ? '<span class="pct"></span>' : ''}<svg viewBox="0 0 40 80">${tileSVG(0, 0, 40, true, c.t[0], c.t[1], { flat: true })}</svg></button>`).join('');
+  }
+  cards.forEach((c, k) => { const el = hEl.children[k] && hEl.children[k].querySelector('.pct'); if (!el) return; const txt = Math.round(c.pc * 100) + '%'; if (el.textContent !== txt) el.textContent = txt; el.classList.toggle('best', c.best); });
   fitHand();
   const wh = $('whisper');
   if (S.hints && myTurn && hv) {
@@ -1213,8 +1228,8 @@ function render() {
     if (wi !== bi && hv.lose[bi] + 0.03 < hv.lose[wi]) why.unshift('lebih aman dari garis');
     why.splice(2);
     wh.hidden = false; $('me').classList.add('whispering');
-    wh.innerHTML = `<div class="wtop"><b>★ ${bm.t[0]}-${bm.t[1]}${side ? ' ' + side : ''}</b><span class="wv">menang ${Math.round(calib(st.v) * 100)}%</span><span class="wl">kalah ${Math.round(st.lose * 100)}%</span>${hv.final ? '' : '<span class="wcalc">…</span>'}</div>${why.length ? `<div class="wwhy">${why.map(esc).join(' · ')}</div>` : ''}`;
-  } else { wh.hidden = true; wh.innerHTML = ''; $('me').classList.remove('whispering'); }
+    setHTML(wh, `<div class="wtop"><b>★ ${bm.t[0]}-${bm.t[1]}${side ? ' ' + side : ''}</b><span class="wv">menang ${Math.round(calib(st.v) * 100)}%</span><span class="wl">kalah ${Math.round(st.lose * 100)}%</span>${hv.final ? '' : '<span class="wcalc">…</span>'}</div>${why.length ? `<div class="wwhy">${why.map(esc).join(' · ')}</div>` : ''}`);
+  } else { wh.hidden = true; setHTML(wh, ''); $('me').classList.remove('whispering'); }
   if (S.mode === 'online' && mySeatOnline() < 0) { $('hand').innerHTML = '<p style="color:var(--soft);margin:8px 0">Kamu menonton. Kursi akan terbuka kalau ada bot yang bisa digantikan.</p>'; $('meinfo').innerHTML = '<b>Penonton</b>'; }
   // side picker
   const sp = $('sidepick');
