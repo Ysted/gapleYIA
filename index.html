@@ -296,9 +296,13 @@ input[type=text],select{font-size:19px;min-height:54px}
 #banner{top:8px;right:10px;max-width:calc(100% - 150px);flex-direction:column;align-items:flex-end;gap:2px;flex-wrap:nowrap;padding:2px 14px 4px}
 #banner b,#banner small{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #banner b{font-size:clamp(24px,6.6vw,34px)}
-.scoresheet{transform:none;margin:6px 0 4px;grid-template-columns:16px minmax(0,7.5em) minmax(0,1fr);font-size:21px;border-radius:3px}
-.scoresheet .r>*{min-height:46px}
-.scoresheet .r .nm{line-height:46px}
+.scoresheet{transform:none;margin:6px 0 4px;grid-template-columns:16px minmax(0,1fr) auto;font-size:21px;border-radius:3px;padding:4px 14px}
+.scoresheet .r>*{min-height:40px;border-bottom:0}
+.scoresheet .r .nm{line-height:40px}
+.scoresheet .r .tcell{grid-column:1/-1;min-height:0;padding:0 0 8px 26px;border-bottom:1px solid rgba(25,90,180,.2)}
+.scoresheet .r:last-child .tcell{border-bottom:0}
+.scoresheet .r .cnt{font:400 26px 'Racing Sans One',sans-serif;font-style:italic;color:#d81e3c;padding-left:10px}
+.scoresheet .tcell .tgs{gap:6px 12px;padding:0}
 @media(min-width:900px){#game{grid-template-rows:auto auto minmax(300px,1fr) auto;grid-template-areas:"hud hud hud" ". o2 ." "o1 board o3" "me me me"}.o2{width:300px}}
 @media(max-height:720px) and (max-width:899px){#game{grid-template-rows:auto auto minmax(170px,1fr) auto}.left b{font-size:32px}}
 
@@ -380,10 +384,19 @@ input[type=text],select{font-size:19px;min-height:54px}
 .opp.turn,.me.myturn{animation:none;box-shadow:0 0 22px -2px var(--c)}
 .left.low b{animation:none}
 @media(prefers-reduced-motion:reduce){.hand.dealt .tb{animation:none}}
+
+/* ---------- draw ---------- */
+.drawcards{display:flex;gap:14px;justify-content:center;margin:14px 0 8px}
+.dc{width:76px;border:0;background:none;padding:0;display:grid;gap:6px;justify-items:center;cursor:pointer}
+.dc .back,.dc svg{display:block;width:72px;height:144px;border-radius:8px}
+.dc .back{background:linear-gradient(160deg,#2a2550,#120f24);border:3px solid var(--c);box-shadow:0 0 14px var(--c)}
+.dc:not(:disabled):hover .back{transform:translateY(-6px)}
+.dc small{font-size:16px;font-weight:700;min-height:22px;color:var(--c)}
+.dc.hit svg{filter:drop-shadow(0 0 12px var(--c)) drop-shadow(0 0 4px var(--c))}
+.drawwho{font:400 26px 'Racing Sans One',sans-serif;font-style:italic;text-align:center;color:var(--am);margin:6px 0 0}
 </style>
 </head>
 <body>
-
 
 <section id="menu" class="screen">
   <svg id="sky" aria-hidden="true"></svg>
@@ -449,8 +462,8 @@ input[type=text],select{font-size:19px;min-height:54px}
     <li>Game pertama: pemegang 0-0 wajib membuka dengan 0-0.</li>
     <li>Pemenang bebas membuka game berikutnya dengan kartu apa saja.</li>
     <li>Wajib jalan kalau ada kartu yang cocok. Kalau tidak, otomatis pas.</li>
-    <li>Habis kartu duluan menang. Yang kalah adalah pemain dengan skor terbanyak.</li>
-    <li>Gaple mati selalu siang (kedua ujung sama), dan langsung dihitung begitu angkanya habis. Kalau kartu angka itu tinggal balaknya, pemegang balak itulah yang siang. Pembuat siang menang kalau skornya (jumlah titik di tangan) paling kecil, seri tetap menang. Kalau tidak, dia kalah, skor terkecil yang menang, dan game berikutnya wajib dibuka balak angka siang oleh pemegangnya.</li>
+    <li>Habis kartu duluan menang. Yang kalah adalah pemain dengan skor terbanyak. Kalau sama: kartu lebih banyak, lalu yang punya balak (balak lebih besar). Kalau masih sama dan tidak ada yang punya balak: undian 3 kartu tertutup, kartu terbesar kalah. Yang kalah mengocok game berikutnya.</li>
+    <li>Gaple mati selalu siang (kedua ujung sama), dan langsung dihitung begitu angkanya habis. Kalau kartu angka itu tinggal balaknya, pemegang balak itulah yang siang. Pembuat siang menang kalau skornya (jumlah titik di tangan) paling kecil sendirian. Kalau sama dengan pemain lain atau lebih besar, dia kalah, skor terkecil yang menang (kalau sama: kartu lebih sedikit, lalu yang tidak punya balak; masih sama, dua-duanya menang), dan game berikutnya wajib dibuka balak angka siang oleh pemegangnya.</li>
     <li>5 balak atau lebih di tangan: langsung menang. Skor terbanyak yang mengocok.</li>
     <li>Balak kosong mati: 0-0 belum turun, 0-1 sampai 0-6 sudah turun, dan tidak ada ujung 0. Dihitung skor 25. Saat siang 0, pemegang 0-0 yang siang, jadi 0-0 tidak mati.</li>
   </ol>
@@ -461,6 +474,12 @@ input[type=text],select{font-size:19px;min-height:54px}
   <div class="verdict" id="resV"></div><h2 id="resT" style="font-size:24px"></h2><p class="sub" id="resS"></p>
   <div class="lb" id="resLB"></div>
   <div class="row"><button class="ghost" id="resMenu">Menu</button><button class="go" id="resNext"><span>LANJUT</span></button></div>
+</div></div>
+
+<div class="overlay" id="drawPanel" hidden><div class="panel" style="--c:var(--am)">
+  <h2>Undian</h2><p class="sub" id="drawSub"></p>
+  <div class="drawcards" id="drawCards"></div>
+  <p class="drawwho" id="drawWho"></p>
 </div></div>
 
 <div class="overlay" id="scorePanel" hidden><div class="panel" style="--c:var(--am)">
@@ -524,11 +543,10 @@ function startGame(M) {
   hands.forEach((h, q) => M.dbl[q].push(h.filter((t) => t[0] === t[1]).length));
   const G = { hands, history: [], ends: null, turn: 0, pass: 0, last: 0, status: 'play', open: M.open, winner: -1, reason: null, siang: null, shuffler: -1, leftover: null, nextOpen: null };
   const b5 = hands.findIndex((h) => h.filter((t) => t[0] === t[1]).length >= 5);
+  G.shuffler = M.shuffler == null ? -1 : M.shuffler;      // the loser of the previous game shuffles this one
   if (b5 >= 0) {
-    G.leftover = hands.map((h) => pipsOf(h, 0));
-    let sh = -1; for (let p = 0; p < 4; p++) if (p !== b5 && (sh < 0 || G.leftover[p] > G.leftover[sh])) sh = p;
-    Object.assign(G, { status: 'over', reason: 'balak5', winner: b5, shuffler: sh, nextOpen: { type: 'free', leader: b5 } });
-    M.score[b5]++; addLines(M, G);
+    Object.assign(G, { reason: 'balak5', winner: b5, leftover: hands.map((h) => pipsOf(h, 0)) });
+    settle(M, G);
     return G;
   }
   const o = M.open;
@@ -585,31 +603,84 @@ function applyMove(M0, mv) {
 }
 function finish(M, w, reason) {
   const G = M.game, zd = zeroDead(G);
-  Object.assign(G, { status: 'over', winner: w, reason, leftover: G.hands.map((h) => pipsOf(h, zd)), nextOpen: { type: 'free', leader: w } });
-  M.score[w]++; addLines(M);
+  Object.assign(G, { winner: w, reason, leftover: G.hands.map((h) => pipsOf(h, zd)) });
+  settle(M, G);
+}
+// ---- who wins and who loses ----
+// Siang: the siang player must be strictly the lowest; a tie is a failed siang, and a failed siang player is the loser.
+// Winner after a failed siang: lowest skor, then fewer cards, then holding no balak; still level, they both win.
+// Loser (and next shuffler): highest skor, then more cards, then holding a balak (the bigger balak), then a draw (highest card loses).
+// A draw happens only for the loser: 3 face-down cards; each tied player picks one, then they are turned over.
+const hasBalak = (h) => h.some((t) => t[0] === t[1]);
+const topBalak = (h) => Math.max(-1, ...h.filter((t) => t[0] === t[1]).map((t) => t[0]));
+const cmpKey = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] > b[i] ? 1 : -1; return 0; };
+function topOf(cands, key) { let best = [], bk = null; for (const p of cands) { const k = key(p), c = bk ? cmpKey(k, bk) : 1; if (c > 0) { best = [p]; bk = k; } else if (c === 0) best.push(p); } return best; }
+const loserCands = (G) => topOf([0, 1, 2, 3].filter((p) => p !== G.winner), (p) => [G.leftover[p], G.hands[p].length, topBalak(G.hands[p])]);
+const winnerCands = (G, not) => topOf([0, 1, 2, 3].filter((p) => p !== not), (p) => [-G.leftover[p], -G.hands[p].length, hasBalak(G.hands[p]) ? 0 : 1]);
+function makeDraw(kind, players) {
+  const rand = typeof crypto !== 'undefined' && crypto.getRandomValues ? cryptoRand : Math.random;
+  let cards; do { cards = shuffle(TILES, rand).slice(0, 3); } while (new Set(cards.map((t) => t[0] + t[1])).size < 3);   // three different totals
+  return { kind, players, cards, picks: {} };
+}
+function drawChosen(d) {
+  const val = (p) => d.cards[d.picks[p]][0] + d.cards[d.picks[p]][1];
+  return d.players.reduce((b, p) => (d.kind === 'lose' ? val(p) > val(b) : val(p) < val(b)) ? p : b, d.players[0]);
+}
+function autoPick(d) { const free = shuffle([0, 1, 2], Math.random); d.players.forEach((p, k) => { if (d.picks[p] == null) d.picks[p] = free.find((i) => !Object.values(d.picks).includes(i)); }); }
+function settle(M, G) {
+  if (G.reason === 'siang') {
+    const c = G.siang.p, ok = G.leftover.every((v, q) => q === c || G.leftover[c] < v);
+    G.siang.ok = ok;
+    if (ok) G.winner = c;
+    else { const wc = winnerCands(G, c); G.winner = wc[0]; if (wc.length > 1) G.cowin = wc; }
+  }
+  if (G.reason === 'siang' && !G.siang.ok) G.loser = G.siang.p;
+  else { const lc = loserCands(G); if (lc.length > 1) return needDraw(M, G, makeDraw('lose', lc)); G.loser = lc[0]; }
+  complete(M, G);
+}
+function needDraw(M, G, d) {
+  G.draw = d;
+  if (M.localDraw && d.players.some((p) => M.players[p].kind === 'human')) { G.status = 'draw'; return; }  // a person picks a card
+  autoPick(d); applyDraw(M, G);
+}
+function applyDraw(M, G) {
+  const d = G.draw, chosen = drawChosen(d);
+  d.chosen = chosen;
+  G.loser = chosen;
+  complete(M, G);
+}
+function complete(M, G) {
+  const failed = G.reason === 'siang' && !G.siang.ok;
+  Object.assign(G, { status: 'over', nextOpen: failed ? { type: 'double', n: G.siang.n } : { type: 'free', leader: G.winner } });
+  winnersOf(G).forEach((p) => M.score[p]++); addLines(M, G);
+}
+// a person's pick in a draw; when every tied player has picked, the result is settled
+function pickDraw(M0, p, idx) {
+  const M = clone(M0), G = M.game, d = G.draw;
+  if (G.status !== 'draw' || !d.players.includes(p) || d.picks[p] != null || Object.values(d.picks).includes(idx)) return M0;
+  d.picks[p] = idx;
+  if (d.players.every((q) => d.picks[q] != null)) applyDraw(M, G);
+  return M;
 }
 // Garis skor: the game's loser (highest skor) starts "running"; every running player who did not win
 // gets one more line each game; winning a game stops it. Lines already drawn stay.
+const winnersOf = (G) => G.cowin || (G.winner >= 0 ? [G.winner] : []);
 function addLines(M, G = M.game) {
-  const w = G.winner, lo = loserOf(G);
+  const ws = winnersOf(G), lo = G.loser;
   M.lines = M.lines || [0, 0, 0, 0]; M.running = M.running || [false, false, false, false];
   M.running[lo] = true;
   G.linesAdded = [];
   if (!M.marks) M.marks = [0, 1, 2, 3].map((p) => Array(M.lines[p]).fill('r'));
-  for (let p = 0; p < 4; p++) if (p !== w && M.running[p]) { M.lines[p]++; M.marks[p].push(p === lo ? 'r' : 'k'); G.linesAdded.push(p); }
-  G.stopped = M.running[w] ? w : -1;
-  M.running[w] = false;
+  for (let p = 0; p < 4; p++) if (!ws.includes(p) && M.running[p]) { M.lines[p]++; M.marks[p].push(p === lo ? 'r' : 'k'); G.linesAdded.push(p); }
+  G.stopped = ws.filter((p) => M.running[p]);
+  ws.forEach((p) => { M.running[p] = false; });
 }
 function resolveLock(M, byBalak = false) {
-  const G = M.game, zd = zeroDead(G), sums = G.hands.map((h) => pipsOf(h, zd)), mn = Math.min(...sums), c = G.last, n = G.ends[0];
-  let w;
-  if (sums[c] === mn) w = c;
-  else { let b = null; for (let k = 1; k <= 4; k++) { const p = (c + k) % 4; if (!b || sums[p] < b.s || (sums[p] === b.s && G.hands[p].length < b.c)) b = { p, s: sums[p], c: G.hands[p].length }; } w = b.p; }
-  const ok = w === c;
-  Object.assign(G, { status: 'over', winner: w, reason: 'siang', siang: { n, p: c, ok, byBalak }, leftover: sums, nextOpen: ok ? { type: 'free', leader: w } : { type: 'double', n } });
-  M.score[w]++; addLines(M);
+  const G = M.game, zd = zeroDead(G);
+  Object.assign(G, { reason: 'siang', siang: { n: G.ends[0], p: G.last, ok: false, byBalak }, leftover: G.hands.map((h) => pipsOf(h, zd)) });
+  settle(M, G);
 }
-function nextGame(M0) { const M = clone(M0); M.open = M.game.nextOpen; M.gameNo++; M.game = startGame(M); return M; }
+function nextGame(M0) { const M = clone(M0); M.shuffler = M.game.loser; M.open = M.game.nextOpen; M.gameNo++; M.game = startGame(M); return M; }
 
 // ================= bots =================
 function ctxOf(G) {
@@ -676,8 +747,8 @@ function rollout(hands, ends, pc, voids, turn, last, rnd, dmask = 0) {
   }
   const has00 = hands.some((h) => h.some((t) => t[0] === 0 && t[1] === 0));
   const zd = has00 && pc[0] >= 6 && ends[0] !== 0 && ends[1] !== 0;
-  const sums = hands.map((h) => pipsOf(h, zd)), mn = Math.min(...sums);
-  if (sums[last] === mn) return last;
+  const sums = hands.map((h) => pipsOf(h, zd));
+  if (sums.every((v, q) => q === last || sums[last] < v)) return last;
   let b = null; for (let k = 1; k <= 4; k++) { const p = (last + k) % 4; if (!b || sums[p] < b.s || (sums[p] === b.s && hands[p].length < b.c)) b = { p, s: sums[p], c: hands[p].length }; }
   return b.p;
 }
@@ -762,9 +833,9 @@ function rollout2(hands, ends, pc, voids, turn, last, rnd, dmask, kinds) {
     turn = (turn + 1) % 4;
   }
   const has00 = hands.some((h) => h.some((x) => x[0] === 0 && x[1] === 0)), zd = has00 && pc[0] >= 6 && ends[0] !== 0 && ends[1] !== 0;
-  const sums = hands.map((h) => pipsOf(h, zd)), mn = Math.min(...sums), counts = hands.map((h) => h.length);
+  const sums = hands.map((h) => pipsOf(h, zd)), counts = hands.map((h) => h.length);
   let w;
-  if (sums[last] === mn) w = last;
+  if (sums.every((v, q) => q === last || sums[last] < v)) w = last;
   else { let b = null; for (let k = 1; k <= 4; k++) { const q = (last + k) % 4; if (!b || sums[q] < b.s || (sums[q] === b.s && counts[q] < b.c)) b = { q, s: sums[q], c: counts[q] }; } w = b.q; }
   return { w, lo: loserFrom(sums, counts, w, w !== last, last), firstPass };
 }
@@ -974,6 +1045,7 @@ $('goHot').onclick = () => {
 
 function startLocal(mode, M, hints) {
   closePanels(); leaveOnline();
+  M.localDraw = mode === 'bot' || mode === 'hot';
   const fresh = !M.game.history.length && M.gameNo === 1;
   Object.assign(S, { mode, M, hints, sel: null, hintVals: null, hintKey: '', lastLen: -1, lastGame: -1, curtainFor: -1, resultShown: '', shown: M.game.history.length, shownGame: fresh ? -1 : M.gameNo, passPhase: -1, popPass: -1 });
   S.viewer = mode === 'bot' ? 0 : M.players.findIndex((p) => p.kind === 'human');
@@ -1018,6 +1090,8 @@ function pump() {
 function tick() {
   clearTimeout(S.botTimer);
   const M = S.M, G = M.game;
+  if (G.status === 'draw') { showDraw(); return; }
+  if (G.status === 'over' && G.draw && G.draw.picks && !$('drawPanel').hidden) { showDraw(); S.botTimer = setTimeout(() => showResult(), 2600); return; }
   if (G.status === 'over') { S.botTimer = setTimeout(() => showResult(), 1800); return; }
   const p = G.turn;
   if (!isHuman(p)) {
@@ -1029,6 +1103,32 @@ function tick() {
   if (S.hints && canAct(p)) computeHints();
 }
 $('curGo').onclick = () => { S.viewer = S.curtainFor; $('curtain').hidden = true; render(); if (S.hints) computeHints(); };
+// The draw: 3 face-down cards; each tied player picks one in seat order, then all are turned over.
+function showDraw() {
+  const M = S.M, G = M.game, d = G.draw; if (!d) return;
+  const done = G.status === 'over', names = d.players.map((p) => nameOf(p)).join(' & ');
+  $('drawSub').textContent = `Skor sama: ${names}. Kartu terbesar kalah.`;
+  const who = d.players.find((p) => d.picks[p] == null);
+  $('drawCards').innerHTML = d.cards.map((t, i) => {
+    const owner = d.players.find((p) => d.picks[p] === i), open = done;
+    const c = owner != null ? COL[owner] : 'rgba(255,255,255,.3)', hit = done && owner === d.chosen;
+    return `<button class="dc${owner != null ? ' taken' : ''}${hit ? ' hit' : ''}" data-i="${i}" style="--c:${c}" ${owner != null || done ? 'disabled' : ''} aria-label="Kartu ${i + 1}">
+      ${open ? `<svg viewBox="0 0 40 80">${tileSVG(0, 0, 40, true, t[0], t[1], { flat: true, glow: owner != null ? COL[owner] : null })}</svg>` : '<span class="back"></span>'}
+      <small>${owner != null ? esc(nameOf(owner)) : ''}</small></button>`;
+  }).join('');
+  $('drawWho').textContent = done ? `${nameOf(d.chosen)} kalah undian` : `Pilih kartu: ${nameOf(who)}`;
+  $('drawPanel').hidden = false;
+  if (!done && M.players[who].kind !== 'human') {
+    clearTimeout(S.botTimer);
+    S.botTimer = setTimeout(() => { if (S.M !== M) return; const free = [0, 1, 2].filter((i) => !Object.values(d.picks).includes(i)); setM(pickDraw(M, who, free[Math.floor(Math.random() * free.length)])); }, 900);
+  }
+}
+$('drawCards').addEventListener('click', (e) => {
+  const b = e.target.closest('.dc'); if (!b || b.disabled) return;
+  const M = S.M, d = M.game.draw, who = d && d.players.find((p) => d.picks[p] == null);
+  if (who == null || M.players[who].kind !== 'human') return;
+  setM(pickDraw(M, who, +b.dataset.i));
+});
 function computeHints() {
   const M = S.M, G = M.game, p = G.turn, mv = legal(G, p), key = M.gameNo + ':' + G.history.length;
   if (mv.length < 2 || S.hintKey === key) return;
@@ -1088,12 +1188,7 @@ function leftBox(G, p, over) {
   if (over) return `<div class="left"><small>skor</small><b>${G.leftover[p]}</b></div>`;
   return `<div class="left${n <= 2 ? ' low' : ''}"><b>${n}</b><small>kartu</small></div>`;
 }
-function loserOf(G) {
-  if (G.reason === 'balak5') return G.shuffler;
-  if (G.reason === 'siang' && !G.siang.ok) return G.siang.p;
-  let b = -1; for (let k = 1; k < 4; k++) { const p = (G.winner + k) % 4; if (b < 0 || G.leftover[p] > G.leftover[b] || (G.leftover[p] === G.leftover[b] && G.hands[p].length > G.hands[b].length)) b = p; }
-  return b;
-}
+function loserOf(G) { return G.loser; }
 function renderSheet(M, caught) {
   const G = M.game, pending = !caught && G.status === 'over' && G.linesAdded ? G.linesAdded : [];
   const marks = (p) => { const m = marksOf(M, p); return pending.includes(p) ? m.slice(0, -1) : m; };
@@ -1110,7 +1205,8 @@ function dealFx() {
     html += `<span style="--sx:${sx.toFixed(0)}px;--sy:${sy.toFixed(0)}px;--rot:${rot.toFixed(0)}deg;--ex:${(dx * (b.width / 2 - 20)).toFixed(0)}px;--ey:${(dy * (b.height / 2 - 30)).toFixed(0)}px;--c:${COL[(S.viewer + seat) % 4]};animation-delay:${(i * 0.022).toFixed(3)}s"></span>`;
   }
   box.innerHTML = html;
-  banner('KOCOK', 'Game ' + S.M.gameNo, '#19f0ff');
+  const sh = S.M.game.shuffler;
+  banner('KOCOK', sh >= 0 ? `${nameOf(sh)} mengocok` : 'Game ' + S.M.gameNo, sh >= 0 ? COL[sh] : '#19f0ff');
 }
 // While the cards are being shuffled the table shows nothing about anyone's hand or turn.
 function renderDealing(M) {
@@ -1130,8 +1226,8 @@ function render() {
   const M = S.M; if (!M) return;
   if (S.dealing) { renderDealing(M); return; }
   const VW = viewOf(M), G = VW.G, V = S.viewer; S.caught = VW.caught;
-  const over = G.status === 'over', loser = over ? loserOf(G) : -1, active = over ? -1 : G.turn;
-  $('hudTitle').innerHTML = over ? 'Game selesai' : `Giliran <span style="color:${COL[active]}">${esc(active === meSeat() && canAct(active) ? 'kamu' : nameOf(active))}</span>`;
+  const over = G.status === 'over', drawing = G.status === 'draw', loser = over ? loserOf(G) : -1, active = over || drawing ? -1 : G.turn;
+  $('hudTitle').innerHTML = drawing ? 'Undian' : over ? 'Game selesai' : `Giliran <span style="color:${COL[active]}">${esc(active === meSeat() && canAct(active) ? 'kamu' : nameOf(active))}</span>`;
   $('hudSub').textContent = `Game ${M.gameNo}`;
   $('btnHint').hidden = S.mode === 'hot';
   // events since last render
@@ -1143,10 +1239,11 @@ function render() {
     const newest = G.history[G.history.length - 1];
     if (over) {
       const me = meSeat(), how = G.reason === 'siang' ? `gaple mati · siang ${G.siang.n}` : 'habis kartu';
-      if (me === G.winner) banner('MENANG!', how, '#b6ff2e');
-      else if (me === loser) banner('KALAH', `${G.siang && !G.siang.ok ? 'siang gagal' : 'skor terbanyak'} · ${nameOf(G.winner)} menang`, '#ff3b5c');
-      else if (me >= 0) banner('AMAN', `${nameOf(G.winner)} menang · ${nameOf(loser)} kalah`, '#ffb800');
-      else banner(nameOf(G.winner) + ' MENANG', `${nameOf(loser)} kalah`, '#b6ff2e');
+      const wn = winnersOf(G).map(nameOf).join(' & ');
+      if (winnersOf(G).includes(me)) banner('MENANG!', how, '#b6ff2e');
+      else if (me === loser) banner('KALAH', `${G.siang && !G.siang.ok ? 'siang gagal' : 'skor terbanyak'} · ${wn} menang`, '#ff3b5c');
+      else if (me >= 0) banner('AMAN', `${wn} menang · ${nameOf(loser)} kalah`, '#ffb800');
+      else banner(wn + ' MENANG', `${nameOf(loser)} kalah`, '#b6ff2e');
     }
     else if (newest && newest.x) banner(newest.p === meSeat() && canAct(newest.p) ? 'KAMU PAS' : nameOf(newest.p) + ' PAS', (newest.e[0] === newest.e[1] ? `tidak ada kartu ${newest.e[0]}` : `tidak ada kartu ${newest.e[0]} atau ${newest.e[1]}`), COL[newest.p]);
     else if (dead) banner('0-0 MATI', 'balak kosong tidak bisa turun lagi', '#ff3b5c');
@@ -1169,9 +1266,9 @@ function render() {
     el.style.setProperty('--c', COL[p]);
     const isTurn = active === p, popped = S.popPass >= 0 && G.history[S.popPass] && G.history[S.popPass].p === p && S.popPass === G.history.length - 1;
     el.classList.toggle('turn', isTurn);
-    el.classList.toggle('won', over && G.winner === p); el.classList.toggle('lost', over && loser === p);
+    el.classList.toggle('won', over && winnersOf(G).includes(p)); el.classList.toggle('lost', over && loser === p);
     el.classList.toggle('passnow', popped);
-    const tag = over ? (G.winner === p ? '<span class="tag win">MENANG</span>' : loser === p ? '<span class="tag lose">KALAH</span>' : '')
+    const tag = over ? (winnersOf(G).includes(p) ? '<span class="tag win">MENANG</span>' : loser === p ? '<span class="tag lose">KALAH</span>' : '')
       : isTurn ? (pl.kind === 'bot' && S.caught ? '<span class="tag now">mikir…</span>' : '<span class="tag now">GILIRAN</span>')
       : passed.has(p) ? `<span class="tag${popped ? ' pop' : ''}">PAS</span>` : '';
     setHTML(el, `<div class="nm"><i></i><span>${esc(nameOf(p))}</span></div>
@@ -1199,8 +1296,8 @@ function render() {
   $('me').style.setProperty('--c', COL[meP]);
   $('me').classList.toggle('myturn', active === meP && canAct(meP));
   const zp = zeroDead(G), mv = myTurn ? legal(G, meP) : [];
-  const stCls = over ? (G.winner === meP ? ' win' : loser === meP ? ' lose' : ' safe') : active === meP && canAct(meP) ? ' now' : '';
-  const status = over ? (G.winner === meP ? 'MENANG' : loser === meP ? 'KALAH' : 'AMAN') : active === meP && canAct(meP) ? (S.caught ? 'GILIRANMU' : 'Giliranmu…') : passed.has(meP) ? 'PAS' : '';
+  const stCls = over ? (winnersOf(G).includes(meP) ? ' win' : loser === meP ? ' lose' : ' safe') : active === meP && canAct(meP) ? ' now' : '';
+  const status = over ? (winnersOf(G).includes(meP) ? 'MENANG' : loser === meP ? 'KALAH' : 'AMAN') : active === meP && canAct(meP) ? (S.caught ? 'GILIRANMU' : 'Giliranmu…') : passed.has(meP) ? 'PAS' : '';
   setHTML($('meinfo'), `${S.mode === 'hot' ? `<b>${esc(nameOf(meP))}</b>` : ''}<span class="mycnt"><b>${G.hands[meP].length}</b>kartu</span><span>skor ${over ? G.leftover[meP] : pipsOf(G.hands[meP], zp)}</span>${status ? `<span class="st${stCls}">${status}</span>` : ''}`);
   setHTML($('mine'), G.history.filter((h) => !h.x && h.p === meP).reverse().map((h) => miniCard(h.t, COL[meP])).join(''));
   const hv = S.hintVals && S.hintVals.key === M.gameNo + ':' + G.history.length ? S.hintVals : null;
@@ -1261,7 +1358,8 @@ $('sidepick').addEventListener('click', (e) => { const b = e.target.closest('but
 $('btnHint').onclick = () => { S.hints = !S.hints; $('btnHint').setAttribute('aria-pressed', String(S.hints)); S.hintKey = ''; if (S.hints && S.caught && S.M.game.status === 'play' && canAct(S.M.game.turn)) computeHints(); else render(); };
 $('btnScore').onclick = () => {
   const M = S.M;
-  $('scoreLB').innerHTML = [0, 1, 2, 3].map((p) => `<div class="r" style="--c:${COL[p]}"><span class="dot"><i></i></span><span class="nm">${esc(nameOf(p))}</span><span class="tcell">${tallyMarks(marksOf(M, p), 30)}</span></div>`).join('');
+  const h = Math.max(...[0, 1, 2, 3].map((p) => marksOf(M, p).length)) > 40 ? 24 : 30;   // long runs get slightly smaller marks
+  $('scoreLB').innerHTML = [0, 1, 2, 3].map((p) => `<div class="r" style="--c:${COL[p]}"><span class="dot"><i></i></span><span class="nm">${esc(nameOf(p))}</span><b class="cnt">${marksOf(M, p).length || ''}</b><span class="tcell">${tallyMarks(marksOf(M, p), h)}</span></div>`).join('');
   openPanel('scorePanel');
 };
 $('btnMenu').onclick = () => { $('quitS').textContent = S.mode === 'online' ? 'Kamu keluar dari room ini. Kursimu tetap tersimpan.' : 'Permainan bisa dilanjutkan dari menu.'; openPanel('quit'); };
@@ -1271,20 +1369,21 @@ const meSeat = () => (S.mode === 'bot' ? 0 : S.mode === 'online' ? mySeatOnline(
 function deadHolder(G) { return zeroDead(G) ? G.hands.findIndex((h) => h.some((t) => t[0] === 0 && t[1] === 0)) : -1; }
 function showResult() {
   const M = S.M, G = M.game, key = M.seed + ':' + M.gameNo; if (G.status !== 'over' || S.resultShown === key || $('game').hidden) return;
-  S.resultShown = key;
-  const w = G.winner, s = G.siang, me = meSeat(), dh = G.reason === 'siang' ? deadHolder(G) : -1, lo = loserOf(G);
-  const verdict = $('resV'), kind = me < 0 ? '' : me === w ? 'win' : me === lo ? 'lose' : 'safe';
+  S.resultShown = key; $('drawPanel').hidden = true;
+  const ws = winnersOf(G), w = G.winner, s = G.siang, me = meSeat(), dh = G.reason === 'siang' ? deadHolder(G) : -1, lo = loserOf(G);
+  const verdict = $('resV'), kind = me < 0 ? '' : ws.includes(me) ? 'win' : me === lo ? 'lose' : 'safe';
   verdict.hidden = !kind; verdict.className = 'verdict ' + kind; verdict.textContent = kind === 'win' ? 'MENANG!' : kind === 'lose' ? 'KALAH' : 'AMAN';
   $('resultPanel').style.setProperty('--c', kind === 'lose' ? 'var(--red)' : kind === 'safe' ? 'var(--am)' : 'var(--lm)');
-  $('resT').textContent = kind === 'win' ? '' : nameOf(w) + ' menang';
+  $('resT').textContent = kind === 'win' && ws.length < 2 ? '' : ws.map(nameOf).join(' & ') + ' menang';
   $('resS').textContent = G.reason === 'domino' ? 'Habis kartu.' : G.reason === 'balak5' ? 'Pegang 5 balak.' : `Siang ${s.n}${s.byBalak ? ' lewat balak' : ''} ${s.ok ? 'berhasil' : 'gagal'}.`;
-  const order = [0, 1, 2, 3].sort((a, b) => (a === w ? -1 : b === w ? 1 : a === lo ? 1 : b === lo ? -1 : G.leftover[a] - G.leftover[b]));
+  const order = [0, 1, 2, 3].sort((a, b) => (ws.includes(a) && !ws.includes(b) ? -1 : ws.includes(b) && !ws.includes(a) ? 1 : a === lo ? 1 : b === lo ? -1 : G.leftover[a] - G.leftover[b]));
   $('resLB').innerHTML = order.map((p, i) => {
-    const chips = [p === w ? '<span class="chip w">MENANG</span>' : p === lo ? '<span class="chip l">KALAH</span>' : ''];
+    const chips = [ws.includes(p) ? '<span class="chip w">MENANG</span>' : p === lo ? '<span class="chip l">KALAH</span>' : ''];
     if (s && s.p === p && !s.ok) chips.push('<span class="chip x">SIANG GAGAL</span>');
     if (p === dh) chips.push('<span class="chip x">0-0 MATI +25</span>');
+    if (G.draw && G.draw.chosen === p) chips.push(`<span class="chip ${G.draw.kind === 'lose' ? 'x' : 'w'}">UNDIAN</span>`);
     const who = esc(nameOf(p)) + (p === me && nameOf(p).toLowerCase() !== 'kamu' ? ' (kamu)' : '');
-    return `<div class="lbr ${p === w ? 'win' : p === lo ? 'lose' : ''}" style="--c:${COL[p]}"><span class="pos">${i + 1}</span><div><b>${who}</b>${chips.join('')}<div class="t">${G.hands[p].map((t) => `<svg width="38" height="19" viewBox="0 0 80 40">${tileSVG(0, 0, 40, false, t[0], t[1], { flat: true })}</svg>`).join('') || ''}</div></div><span class="v">skor ${G.leftover[p]}</span></div>`;
+    return `<div class="lbr ${ws.includes(p) ? 'win' : p === lo ? 'lose' : ''}" style="--c:${COL[p]}"><span class="pos">${i + 1}</span><div><b>${who}</b>${chips.join('')}<div class="t">${G.hands[p].map((t) => `<svg width="38" height="19" viewBox="0 0 80 40">${tileSVG(0, 0, 40, false, t[0], t[1], { flat: true })}</svg>`).join('') || ''}</div></div><span class="v">skor ${G.leftover[p]}</span></div>`;
   }).join('');
   $('resNext').hidden = S.mode === 'online' && !NET.doc;
   $('result').hidden = false;
@@ -1473,7 +1572,7 @@ window.__gapleLeakTest = (n = 150) => {
 };
 // self-test hook for development: plays bot-only games and checks the rules hold
 window.__gapleSelfTest = (n = 200) => {
-  let bad = 0, games = 0, siang = 0, siang0 = 0, dead = 0, b5 = 0, byBalak = 0, byBalakFail = 0;
+  let bad = 0, games = 0, draws = 0, cowin = 0, siang = 0, siang0 = 0, dead = 0, b5 = 0, byBalak = 0, byBalakFail = 0;
   for (let s = 0; s < n; s++) {
     let M = newMatch([0, 1, 2, 3].map((i) => ({ kind: 'bot', level: i % 2 ? 'jago' : 'santai' })), 1000 + s);
     for (let g = 0; g < 6; g++) {
@@ -1490,22 +1589,25 @@ window.__gapleSelfTest = (n = 200) => {
       // a 25 may only appear when 0-0 is truly dead
       G.hands.forEach((h, q) => { if (h.some((t) => t[0] === 0 && t[1] === 0) && G.leftover[q] !== h.reduce((a, t) => a + t[0] + t[1], 0) + (zeroDead(G) ? DEAD00 : 0)) bad++; });
       if (G.reason === 'domino' && G.hands[G.winner].length) bad++;
-      if (M.running[G.winner]) bad++;
+      if (winnersOf(G).some((q) => M.running[q])) bad++;
       for (let q = 0; q < 4; q++) if (M.marks[q].length !== M.lines[q]) bad++;            // every line has a colour
       if (G.linesAdded.filter((q) => M.marks[q][M.marks[q].length - 1] === 'r').length !== 1) bad++; // exactly one red line per game: the loser
       if (G.reason === 'siang' && G.history.slice(-1)[0].x) bad++;
       if (G.siang && G.siang.byBalak) { byBalak++; if (!G.siang.ok) byBalakFail++; const last = G.history.slice(-1)[0]; if (!(last.auto && last.p === G.siang.p && last.t[0] === G.siang.n && last.t[1] === G.siang.n)) bad++; }                 // a siang ends on a play, not on passes
-      if (G.reason === 'siang' && !G.siang.ok && loserOf(G) !== G.siang.p) bad++;                       // a winner always stops
-      if (G.linesAdded.includes(G.winner)) bad++;            // and never gets a line that game
+      if (G.reason === 'siang' && !G.siang.ok && loserOf(G) !== G.siang.p) bad++;
+      if (G.reason === 'siang' && G.siang.ok !== G.leftover.every((v, q) => q === G.siang.p || G.leftover[G.siang.p] < v)) bad++;
+      if (!(G.reason === 'siang' && !G.siang.ok)) { const others = [0, 1, 2, 3].filter((q) => q !== G.winner), mx = Math.max(...others.map((q) => G.leftover[q])); if (G.leftover[G.loser] !== mx) bad++; }
+      if (G.draw) { draws++; const d = G.draw; if (d.kind !== 'lose' || d.players.some((q) => hasBalak(G.hands[q]) || G.leftover[q] !== G.leftover[d.players[0]] || G.hands[q].length !== G.hands[d.players[0]].length)) bad++; }
+      if (G.cowin) cowin++;                       // a winner always stops
+      if (winnersOf(G).some((q) => G.linesAdded.includes(q))) bad++;            // and never gets a line that game
       if (!G.linesAdded.includes(loserOf(G))) bad++;         // the loser always gets one
       if (M.lines.reduce((a, x) => a + x, 0) !== (M.__lt = (M.__lt || 0) + G.linesAdded.length)) bad++;
       M = nextGame(M);
     }
   }
-  return { games, bad, siang, siang0, dead, b5, byBalak, byBalakFail };
+  return { games, bad, draws, cowin, siang, siang0, dead, b5, byBalak, byBalakFail };
 };
 }
 </script>
-
 </body>
 </html>
