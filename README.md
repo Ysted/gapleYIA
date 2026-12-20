@@ -16,7 +16,7 @@ Di HP, pilih **Tambahkan ke Layar Utama** supaya terbuka seperti aplikasi.
 - Skor kalah sama: kartu lebih banyak yang kalah, lalu yang memegang balak (balak lebih besar). Kalau masih sama dan tidak ada yang memegang balak, diundi: 3 kartu tertutup, masing-masing memilih satu, kartu terbesar kalah.
 - Siang: kedua ujung sama. Begitu angkanya habis, game langsung dinilai. Pembuat siang menang kalau skornya paling kecil sendirian; kalau seri atau lebih besar, dia kalah, skor terkecil yang menang (seri: kartu lebih sedikit, lalu yang tidak memegang balak, masih sama dua-duanya menang), dan game berikutnya dibuka dengan balak angka siang. Kalau kartu angka siang tinggal balaknya, pemegang balak itulah yang siang.
 - 5 balak atau lebih di tangan: langsung menang dan membuka game berikutnya; skor terbanyak kalah dan mengocok.
-- Balak kosong mati (0-0 belum turun, 0-1 sampai 0-6 sudah turun, dan tidak ada ujung 0) dihitung skor 25. Saat siang 0, pemegang 0-0 yang menyatakan siang, jadi 0-0 tidak mati.
+- Balak kosong mati (0-0 belum turun, 0-1 sampai 0-6 sudah turun, dan tidak ada ujung 0) dihitung skor 25. Kalau kartu terakhir yang dibuang menutup 0 terakhir, 0-0 juga mati (25) walaupun ujungnya masih 0, karena game sudah selesai. Saat siang 0, pemegang 0-0 yang menyatakan siang, jadi 0-0 tidak mati.
 - Papan skor: kalah menyalakan garis (merah). Selama belum juara 1, garis bertambah setiap game (hitam). Juara 1 menghentikannya. Tidak ada batas sesi; papan skor menampung garis sebanyak apa pun.
 
 ## Teknis

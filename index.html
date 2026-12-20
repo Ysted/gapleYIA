@@ -465,7 +465,7 @@ input[type=text],select{font-size:19px;min-height:54px}
     <li>Habis kartu duluan menang. Yang kalah adalah pemain dengan skor terbanyak. Kalau sama: kartu lebih banyak, lalu yang punya balak (balak lebih besar). Kalau masih sama dan tidak ada yang punya balak: undian 3 kartu tertutup, kartu terbesar kalah. Yang kalah mengocok game berikutnya.</li>
     <li>Gaple mati selalu siang (kedua ujung sama), dan langsung dihitung begitu angkanya habis. Kalau kartu angka itu tinggal balaknya, pemegang balak itulah yang siang. Pembuat siang menang kalau skornya (jumlah titik di tangan) paling kecil sendirian. Kalau sama dengan pemain lain atau lebih besar, dia kalah, skor terkecil yang menang (kalau sama: kartu lebih sedikit, lalu yang tidak punya balak; masih sama, dua-duanya menang), dan game berikutnya wajib dibuka balak angka siang oleh pemegangnya.</li>
     <li>5 balak atau lebih di tangan: langsung menang. Skor terbanyak yang mengocok.</li>
-    <li>Balak kosong mati: 0-0 belum turun, 0-1 sampai 0-6 sudah turun, dan tidak ada ujung 0. Dihitung skor 25. Saat siang 0, pemegang 0-0 yang siang, jadi 0-0 tidak mati.</li>
+    <li>Balak kosong mati: 0-0 belum turun, 0-1 sampai 0-6 sudah turun, dan tidak ada ujung 0. Dihitung skor 25. Kalau kartu terakhir yang menutup 0, 0-0 juga mati. Saat siang 0, pemegang 0-0 yang siang, jadi 0-0 tidak mati.</li>
   </ol>
   <div class="row"><button class="go" data-close><span>SIAP</span></button></div>
 </div></div>
@@ -519,9 +519,10 @@ const same = (a, b) => a[0] === b[0] && a[1] === b[1];
 const shuffle = (a, r) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const playsOf = (G) => G.history.filter((h) => !h.x);
 const zerosPlayed = (G) => playsOf(G).filter((h) => h.t[0] === 0 && h.t[1] !== 0).length;
-// Balak kosong is dead only when 0-1..0-6 are all on the table AND no end shows 0: then 0-0 can never be played.
-// While an end shows 0 (e.g. siang 0), the 0-0 holder can still play it, so it is not dead.
-const zeroDead = (G) => zerosPlayed(G) >= 6 && !playsOf(G).some((h) => h.t[0] === 0 && h.t[1] === 0) && !(G.ends && (G.ends[0] === 0 || G.ends[1] === 0));
+// Balak kosong is dead when 0-1..0-6 are all on the table and 0-0 is not.
+// During play an end still showing 0 keeps it alive (its holder can still put it down, e.g. siang 0).
+// Once the game is over it can never be played: a last card that closes the final 0 kills it (25), whatever the ends show.
+const zeroDead = (G, atEnd = G.status === 'over' || G.status === 'draw') => zerosPlayed(G) >= 6 && !playsOf(G).some((h) => h.t[0] === 0 && h.t[1] === 0) && (atEnd || !(G.ends && (G.ends[0] === 0 || G.ends[1] === 0)));
 const pipsOf = (h, dead) => h.reduce((a, t) => a + (t[0] === 0 && t[1] === 0 && dead ? DEAD00 : t[0] + t[1]), 0);
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
@@ -602,7 +603,7 @@ function applyMove(M0, mv) {
   return M;
 }
 function finish(M, w, reason) {
-  const G = M.game, zd = zeroDead(G);
+  const G = M.game, zd = zeroDead(G, true);
   Object.assign(G, { winner: w, reason, leftover: G.hands.map((h) => pipsOf(h, zd)) });
   settle(M, G);
 }
@@ -826,7 +827,7 @@ function rollout2(hands, ends, pc, voids, turn, last, rnd, dmask, kinds) {
     ends = side === 'L' ? [t[0] === ends[0] ? t[1] : t[0], ends[1]] : [ends[0], t[0] === ends[1] ? t[1] : t[0]];
     pass = 0; last = turn;
     if (!hands[turn].length) {
-      const has00 = hands.some((h) => h.some((x) => x[0] === 0 && x[1] === 0)), zd = has00 && pc[0] >= 6 && ends[0] !== 0 && ends[1] !== 0;
+      const has00 = hands.some((h) => h.some((x) => x[0] === 0 && x[1] === 0)), zd = has00 && pc[0] >= 6;   // game over: 0-0 can never be played
       const sums = hands.map((h) => pipsOf(h, zd));
       return { w: turn, lo: loserFrom(sums, hands.map((h) => h.length), turn, false, turn), firstPass };
     }
